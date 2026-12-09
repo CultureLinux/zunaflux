@@ -26,12 +26,12 @@ final class PushExpiredNotice
     #[ORM\Column(type: 'datetime_immutable')]
     private \DateTimeImmutable $expiredAt;
 
-    public function __construct(PushSubscription $subscription)
+    public function __construct(PushSubscription $subscription, ?\DateTimeImmutable $now = null)
     {
         $this->id = Uuid::v7();
         $this->user = $subscription->getUser();
         $this->deviceLabel = $subscription->getDeviceLabel();
-        $this->expiredAt = new \DateTimeImmutable();
+        $this->expiredAt = $now ?? new \DateTimeImmutable();
     }
 
     public function getId(): Uuid

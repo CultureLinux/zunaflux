@@ -38,7 +38,7 @@ final readonly class ArticleStateService
         }
         $state = $this->articleStates->findOneBy(['user' => $user, 'article' => $article]);
         if (!$state instanceof ArticleState) {
-            $state = new ArticleState($user, $article);
+            $state = new ArticleState($user, $article, $this->clock->now());
             $this->entityManager->persist($state);
         }
         $wasRead = $state->isRead();

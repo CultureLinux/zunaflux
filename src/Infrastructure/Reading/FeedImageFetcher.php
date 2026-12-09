@@ -32,15 +32,15 @@ final readonly class FeedImageFetcher
                 'ipv4_only' => true,
             ]);
         } catch (HttpFetchFailed $error) {
-            throw new \RuntimeException('Image unavailable.', 0, $error);
+            throw new ImageUnavailable('Image unavailable.', 0, $error);
         }
         if (200 !== $response->status) {
-            throw new \RuntimeException('Image unavailable.');
+            throw new ImageUnavailable('Image unavailable.');
         }
         $info = @getimagesizefromstring($response->body);
         $type = $info['mime'] ?? '';
         if (false === $info || !in_array($type, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true) || ($info[0] * $info[1]) > 40_000_000) {
-            throw new \RuntimeException('Unsupported image.');
+            throw new ImageUnavailable('Unsupported image.');
         }
 
         return ['body' => $response->body, 'type' => $type];

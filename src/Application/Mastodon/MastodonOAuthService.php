@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Mastodon;
 
+use App\Application\Exception\InvalidConfiguration;
 use App\Entity\MastodonAccount;
 use App\Entity\User;
 use App\Repository\MastodonAccountRepository;
@@ -29,7 +30,7 @@ final class MastodonOAuthService
         $instance = MastodonInstance::fromInput($instanceUrl);
         $callback = rtrim($this->publicBaseUrl, '/').'/mastodon/callback';
         if (!str_starts_with($callback, 'https://')) {
-            throw new \RuntimeException('ZUNAFLUX_PUBLIC_BASE_URL doit être une origine HTTPS publique.');
+            throw new InvalidConfiguration('ZUNAFLUX_PUBLIC_BASE_URL doit être une origine HTTPS publique.');
         }
         $app = $this
             ->client
@@ -40,7 +41,7 @@ final class MastodonOAuthService
                 ['client_name' => 'Zunaflux', 'redirect_uris' => $callback, 'scopes' => self::SCOPES, 'website' => rtrim($this->publicBaseUrl, '/')],
             );
         if (!isset($app['client_id'], $app['client_secret']) || !is_string($app['client_id']) || !is_string($app['client_secret'])) {
-            throw new \RuntimeException('Réponse d’inscription Mastodon invalide.');
+            throw new MastodonUnavailable('Réponse d’inscription Mastodon invalide.');
         }
         $state = bin2hex(random_bytes(32));
         $verifier = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
@@ -82,7 +83,7 @@ final class MastodonOAuthService
             || !hash_equals($flow['state'], $state)
             || '' === $code
         ) {
-            throw new \RuntimeException('La connexion Mastodon a expiré. Recommencez.');
+            throw new MastodonUnavailable('La connexion Mastodon a expiré. Recommencez.');
         }
         $instance = MastodonInstance::fromInput((string) $flow['instance']);
         $token = $this
@@ -101,12 +102,12 @@ final class MastodonOAuthService
                 ],
             );
         if (!isset($token['access_token']) || !is_string($token['access_token'])) {
-            throw new \RuntimeException('Mastodon n’a pas fourni de jeton.');
+            throw new MastodonUnavailable('Mastodon n’a pas fourni de jeton.');
         }
         $profile = $this->client->request($instance, 'GET', '/api/v1/accounts/verify_credentials', [], $token['access_token']);
         foreach (['id', 'acct', 'display_name'] as $key) {
             if (!isset($profile[$key]) || !is_string($profile[$key])) {
-                throw new \RuntimeException('Profil Mastodon invalide.');
+                throw new MastodonUnavailable('Profil Mastodon invalide.');
             }
         }
         $account = $this->mastodonAccounts->findOneBy(['user' => $user]);
@@ -165,7 +166,7 @@ final class MastodonOAuthService
             || !filter_var($result['url'], FILTER_VALIDATE_URL)
             || !in_array(parse_url($result['url'], PHP_URL_SCHEME), ['http', 'https'], true)
         ) {
-            throw new \RuntimeException('Mastodon n’a pas renvoyé l’URL de la publication.');
+            throw new MastodonUnavailable('Mastodon n’a pas renvoyé l’URL de la publication.');
         }
 
         return $result['url'];

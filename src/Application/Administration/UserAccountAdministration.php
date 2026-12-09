@@ -6,6 +6,8 @@ namespace App\Application\Administration;
 
 use App\Application\Exception\BusinessRuleViolation;
 use App\Application\Exception\UserInputError;
+use App\Application\Time\Clock;
+use App\Application\Time\SystemClock;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -19,6 +21,7 @@ final readonly class UserAccountAdministration
         private UserRepository $users,
         private UserPasswordHasherInterface $hasher,
         private RegistrationLimit $registrationLimit,
+        private Clock $clock = new SystemClock(),
     ) {
     }
 
@@ -30,7 +33,7 @@ final readonly class UserAccountAdministration
         if ($user->isAdmin() && $user->isActive() && !($enabled && $admin) && 0 === $this->users->countOtherActiveAdministrators($user)) {
             throw new BusinessRuleViolation('Impossible de désactiver ou de rétrograder le dernier administrateur actif.');
         }
-        $enabled ? $user->enable() : $user->disable();
+        $enabled ? $user->enable() : $user->disable($this->clock->now());
         $admin ? $user->addRole('ROLE_ADMIN') : $user->removeAdminRole();
         $user->setSubscriptionLimit($subscriptionLimit);
         $this->entityManager->flush();
@@ -46,7 +49,7 @@ final readonly class UserAccountAdministration
      */
     public function create(string $email, string $password, bool $admin): bool
     {
-        $user = new User($email);
+        $user = new User($email, $this->clock->now());
         if (null !== $violation = CredentialPolicy::passwordViolation($password)) {
             throw new UserInputError($violation);
         }

@@ -64,7 +64,7 @@ final class WorkerAndDiscoveryTest extends RollbackKernelTestCase
                 ];
             }
         };
-        $handler = new DiscoverFeedHandler($fetcher, self::getContainer()->get(\App\Domain\Feed\FeedDiscovery::class), $cache);
+        $handler = new DiscoverFeedHandler($fetcher, self::getContainer()->get(\App\Domain\Feed\FeedDiscovery::class), $cache, new \Psr\Log\NullLogger());
 
         $handler(new DiscoverFeedMessage('run-2', 'https://example.test/blog/'));
 
@@ -83,7 +83,7 @@ final class WorkerAndDiscoveryTest extends RollbackKernelTestCase
                 throw new \RuntimeException('The site did not answer.');
             }
         };
-        $handler = new DiscoverFeedHandler($fetcher, self::getContainer()->get(\App\Domain\Feed\FeedDiscovery::class), $cache);
+        $handler = new DiscoverFeedHandler($fetcher, self::getContainer()->get(\App\Domain\Feed\FeedDiscovery::class), $cache, new \Psr\Log\NullLogger());
 
         $handler(new DiscoverFeedMessage('run-3', 'https://example.test/'));
 
@@ -96,6 +96,7 @@ final class WorkerAndDiscoveryTest extends RollbackKernelTestCase
             self::getContainer()->get(\App\Domain\Feed\PageFetcherInterface::class),
             self::getContainer()->get(\App\Domain\Feed\FeedDiscovery::class),
             $cache,
+            new \Psr\Log\NullLogger(),
         );
     }
 }

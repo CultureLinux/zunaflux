@@ -49,7 +49,7 @@ final readonly class SafeHttpClient
             $this->assertScheme($current, $options['schemes'] ?? ['http', 'https']);
             $ips = $this->validator->assertAllowed($current);
             if (($options['ipv4_only'] ?? false) && [] !== array_filter($ips, static fn (string $ip): bool => !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4))) {
-                throw new \InvalidArgumentException('Unsupported address.');
+                throw new UnsafeUrl('Unsupported address.');
             }
             $response = $this->send($current, $ips[0], $options);
             try {
@@ -125,7 +125,7 @@ final readonly class SafeHttpClient
     private function assertScheme(string $url, array $schemes): void
     {
         if (!in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), $schemes, true)) {
-            throw new \InvalidArgumentException('The URL must be an absolute HTTP(S) URL.');
+            throw new UnsafeUrl('The URL must be an absolute HTTP(S) URL.');
         }
     }
 

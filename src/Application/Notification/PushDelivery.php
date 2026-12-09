@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Notification;
 
+use App\Application\Time\Clock;
+use App\Application\Time\SystemClock;
 use App\Entity\PushExpiredNotice;
 use App\Entity\PushSubscription;
 use Doctrine\ORM\EntityManagerInterface;
@@ -16,7 +18,7 @@ use Symfony\Component\HttpClient\Psr18Client;
 
 final readonly class PushDelivery implements PushSender
 {
-    public function __construct(private EntityManagerInterface $em, private string $pushPrivateFile, private string $pushSubject)
+    public function __construct(private EntityManagerInterface $em, private string $pushPrivateFile, private string $pushSubject, private Clock $clock = new SystemClock())
     {
     }
 
@@ -47,10 +49,10 @@ final readonly class PushDelivery implements PushSender
     public function record(PushSubscription $subscription, MessageSentReport $report): void
     {
         if ($report->isSubscriptionExpired()) {
-            $this->em->persist(new PushExpiredNotice($subscription));
+            $this->em->persist(new PushExpiredNotice($subscription, $this->clock->now()));
             $this->em->remove($subscription);
         } else {
-            $subscription->recordResult($report->isSuccess() ? 'accepted' : 'failed');
+            $subscription->recordResult($report->isSuccess() ? 'accepted' : 'failed', $this->clock->now());
         }
     }
 }

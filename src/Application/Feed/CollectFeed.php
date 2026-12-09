@@ -84,7 +84,7 @@ final readonly class CollectFeed
                     if (isset($existing[$hash])) {
                         continue;
                     }
-                    $this->entityManager->persist(new Article($feed, $item, [] !== $this->sanitizer->imageUrls(($item->content ?: $item->summary) ?: '')));
+                    $this->entityManager->persist(new Article($feed, $item, [] !== $this->sanitizer->imageUrls(($item->content ?: $item->summary) ?: ''), $this->clock->now()));
                     ++$new;
                 }
             }

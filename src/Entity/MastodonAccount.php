@@ -41,10 +41,11 @@ final class MastodonAccount
         string $displayName,
         ?string $avatarUrl,
         string $encryptedToken,
+        ?\DateTimeImmutable $now = null,
     ) {
         $this->id = Uuid::v7();
         $this->user = $user;
-        $this->replace($instanceUrl, $accountId, $acct, $displayName, $avatarUrl, $encryptedToken);
+        $this->replace($instanceUrl, $accountId, $acct, $displayName, $avatarUrl, $encryptedToken, $now);
     }
 
     public function getUser(): User
@@ -77,7 +78,7 @@ final class MastodonAccount
         return $this->accessTokenEncrypted;
     }
 
-    public function replace(string $instanceUrl, string $accountId, string $acct, string $displayName, ?string $avatarUrl, string $encryptedToken): void
+    public function replace(string $instanceUrl, string $accountId, string $acct, string $displayName, ?string $avatarUrl, string $encryptedToken, ?\DateTimeImmutable $now = null): void
     {
         $this->instanceUrl = $instanceUrl;
         $this->mastodonAccountId = $accountId;
@@ -85,6 +86,6 @@ final class MastodonAccount
         $this->displayName = $displayName;
         $this->avatarUrl = $avatarUrl;
         $this->accessTokenEncrypted = $encryptedToken;
-        $this->updatedAt = new \DateTimeImmutable();
+        $this->updatedAt = $now ?? new \DateTimeImmutable();
     }
 }

@@ -29,13 +29,13 @@ final class SavedFilter
     private \DateTimeImmutable $updatedAt;
 
     /** @param array<string,scalar|null> $filters */
-    public function __construct(User $user, string $name, array $filters)
+    public function __construct(User $user, string $name, array $filters, ?\DateTimeImmutable $now = null)
     {
         $this->id = Uuid::v7();
         $this->user = $user;
         $this->rename($name);
         $this->filters = $filters;
-        $this->createdAt = $this->updatedAt = new \DateTimeImmutable();
+        $this->createdAt = $this->updatedAt = $now ?? new \DateTimeImmutable();
     }
 
     public function getId(): Uuid

@@ -31,19 +31,19 @@ final class FeedIncident
     #[ORM\Column(name: 'acknowledged_at', nullable: true)]
     private ?\DateTimeImmutable $acknowledgedAt = null;
 
-    public function __construct(Feed $feed, \Throwable $error)
+    public function __construct(Feed $feed, \Throwable $error, ?\DateTimeImmutable $now = null)
     {
         $this->id = Uuid::v7();
         $this->feed = $feed;
         $this->message = mb_substr($error->getMessage(), 0, 255);
-        $this->firstOccurredAt = $this->lastOccurredAt = new \DateTimeImmutable();
+        $this->firstOccurredAt = $this->lastOccurredAt = $now ?? new \DateTimeImmutable();
     }
 
-    public function report(\Throwable $e): void
+    public function report(\Throwable $e, ?\DateTimeImmutable $now = null): void
     {
         $this->message = mb_substr($e->getMessage(), 0, 255);
         ++$this->occurrences;
-        $this->lastOccurredAt = new \DateTimeImmutable();
+        $this->lastOccurredAt = $now ?? new \DateTimeImmutable();
         $this->recoveredAt = null;
         $this->acknowledgedAt = null;
     }
@@ -58,9 +58,9 @@ final class FeedIncident
         return null !== $this->recoveredAt && $this->recoveredAt <= $at->modify('-24 hours');
     }
 
-    public function acknowledge(): void
+    public function acknowledge(?\DateTimeImmutable $now = null): void
     {
-        $this->acknowledgedAt = new \DateTimeImmutable();
+        $this->acknowledgedAt = $now ?? new \DateTimeImmutable();
     }
 
     public function getId(): Uuid

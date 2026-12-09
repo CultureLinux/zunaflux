@@ -67,7 +67,7 @@ L'ordre recommandé suit le rapport gain/risque. Les lots 1 à 3 sont courts et 
 | 6 | CI, analyse statique et supply chain | Moyenne | M | Non | Appliqué (reste : ShellCheck bloquant), non validé | [lot-06-ci-qualite.md](lot-06-ci-qualite.md) |
 | 7 | Accessibilité et i18n | Moyenne | M | Non | Appliqué (reste : validation navigateur), non validé | [lot-07-accessibilite-i18n.md](lot-07-accessibilite-i18n.md) |
 | 8 | Robustesse front, PWA et poids des assets | Moyenne | M | Non | Appliqué (reste : validation navigateur), non validé | [lot-08-front-pwa.md](lot-08-front-pwa.md) |
-| 9 | Architecture et dette de code | Basse | L | Non | Appliqué (9.A à 9.D) avec restes listés, non validé | [lot-09-architecture.md](lot-09-architecture.md) |
+| 9 | Architecture et dette de code | Basse | L | Non | Appliqué et validé | [lot-09-architecture.md](lot-09-architecture.md) |
 | 10 | Sécurité applicative et valeurs par défaut | Haute | M | Non | Appliqué et validé | [lot-10-securite-applicative.md](lot-10-securite-applicative.md) |
 | 11 | Exploitation Docker et défauts de déploiement | Haute | M | Non | Appliqué, non validé | [lot-11-exploitation-docker.md](lot-11-exploitation-docker.md) |
 | 12 | Données, collecte et performances | Moyenne | L | Oui | Codé (restes 4.3, 4.7, 4.9), non validé | [lot-12-donnees-performances.md](lot-12-donnees-performances.md) |
@@ -117,4 +117,4 @@ Les commandes qui **modifient une base ou l'environnement** (migrations, `docker
 
 ## Points écartés (décision du 20 novembre 2026)
 
-Ces points restent ouverts (5.9, 5.10 et 6.3 ont été repris le 9 décembre 2026) dans les lots 1 à 9 mais sont volontairement hors des lots 10 à 14 : 4.4 (table de compteurs de non-lus, optimisation prématurée ; la passe unique a été faite au 9 décembre 2026), et, au lot 9, l'horloge dans les entités et les exceptions techniques génériques. Les changements incompatibles des lots 10 et 11 sont annoncés uniquement dans une section « Changements incompatibles » du `README.md`.
+Ces points restent ouverts (5.9, 5.10 et 6.3 ont été repris le 9 décembre 2026) dans les lots 1 à 9 mais sont volontairement hors des lots 10 à 14 : 4.4 (table de compteurs de non-lus, optimisation prématurée ; la passe unique a été faite au 9 décembre 2026), et, au lot 9, l'horloge dans les entités et les exceptions techniques génériques (repris le 9 décembre 2026 : voir le lot 9). Les changements incompatibles des lots 10 et 11 sont annoncés uniquement dans une section « Changements incompatibles » du `README.md`.

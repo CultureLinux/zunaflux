@@ -49,7 +49,7 @@ final class AdminPushTestController extends AbstractController
         }
         try {
             $data = $request->toArray();
-        } catch (\Throwable) {
+        } catch (\Symfony\Component\HttpFoundation\Exception\JsonException) {
             return $this->json(['error' => $this->translator->trans('Données invalides.')], 400);
         }
         $endpoint = $data['endpoint'] ?? null;

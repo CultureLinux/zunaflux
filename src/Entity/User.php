@@ -35,11 +35,11 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     #[ORM\Column(name: 'subscription_limit', nullable: true)]
     private ?int $subscriptionLimit = null;
 
-    public function __construct(string $email)
+    public function __construct(string $email, ?\DateTimeImmutable $now = null)
     {
         $this->id = Uuid::v7();
         $this->emailNormalized = EmailAddressNormalizer::normalize($email);
-        $this->createdAt = new \DateTimeImmutable();
+        $this->createdAt = $now ?? new \DateTimeImmutable();
     }
 
     public function getId(): Uuid
@@ -104,10 +104,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
         return 'active' === $this->status;
     }
 
-    public function disable(): void
+    public function disable(?\DateTimeImmutable $now = null): void
     {
         $this->status = 'disabled';
-        $this->disabledAt = new \DateTimeImmutable();
+        $this->disabledAt = $now ?? new \DateTimeImmutable();
     }
 
     public function enable(): void
