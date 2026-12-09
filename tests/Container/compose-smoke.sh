@@ -75,7 +75,7 @@ echo "HTTP setup, compiled assets and access restrictions passed.\n";
 PHP
 
 app="$(compose ps -q app)"
-for attempt in $(seq 1 30); do
+for _ in $(seq 1 30); do
     health="$(docker inspect -f '{{.State.Health.Status}}' "$app")"
     if [ "$health" = healthy ]; then
         break
@@ -108,7 +108,7 @@ if compose logs 2>&1 | grep -i 'read-only file system'; then
 fi
 
 # Health of the worker (heartbeat) and the operational summary.
-for attempt in $(seq 1 90); do
+for _ in $(seq 1 90); do
     if compose exec -T worker php bin/console app:worker:healthcheck --env=prod >/dev/null 2>&1; then
         worker_ok=1
         break
