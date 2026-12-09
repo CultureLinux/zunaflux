@@ -42,6 +42,27 @@ function snapshot(Connection $db): array
     return $rows;
 }
 
+/**
+ * Keeps, in each row of $snapshot, only the columns the rows of $reference had: an upgrade may add columns,
+ * but must not change the values of the existing ones.
+ *
+ * @param array<string, list<array<string, mixed>>> $snapshot
+ * @param array<string, list<array<string, mixed>>> $reference
+ *
+ * @return array<string, list<array<string, mixed>>>
+ */
+function restrictToColumnsOf(array $snapshot, array $reference): array
+{
+    foreach ($snapshot as $table => $rows) {
+        $columns = isset($reference[$table][0]) ? array_flip(array_keys($reference[$table][0])) : null;
+        if (null !== $columns) {
+            $snapshot[$table] = array_map(static fn (array $row): array => array_intersect_key($row, $columns), $rows);
+        }
+    }
+
+    return $snapshot;
+}
+
 function seedPreviousSchema(Connection $db): void
 {
     $user = Uuid::v7()->toBinary();
@@ -113,8 +134,14 @@ try {
     if (['subscription_id', 'event_id'] !== $unique) {
         throw new RuntimeException('Notification deduplication constraint is missing.');
     }
-    if (null !== $before && $before !== snapshot($db)) {
-        throw new RuntimeException('Upgrade changed existing fixture data.');
+    if (null !== $before) {
+        if ($before !== restrictToColumnsOf(snapshot($db), $before)) {
+            throw new RuntimeException('Upgrade changed existing fixture data.');
+        }
+        // Articles collected before the has_image column existed stay "not computed" until the backfill runs.
+        if (0 !== (int) $db->fetchOne('SELECT COUNT(*) FROM article WHERE has_image IS NOT NULL')) {
+            throw new RuntimeException('Upgrade must leave has_image empty for existing articles.');
+        }
     }
     // Second application must be a no-op, including preservation of existing rows.
     $after = snapshot($db);
