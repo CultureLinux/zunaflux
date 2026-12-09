@@ -53,19 +53,19 @@ APP_ENV=test php85 vendor/bin/phpunit --filter 'CollectFeed|FeedFetcher|FeedPars
 
 ## Statut d'avancement
 
-*Mis à jour le 20 novembre 2026. États déduits de la lecture du code (commit `44b12bd` et suivants) : le lot n'a pas encore reçu de retour de validation Linux.*
+*Mis à jour le 9 décembre 2026. États vérifiés dans le code après les lots 12 et 14 : le lot n'a pas encore reçu de retour de validation Linux de bout en bout (la CI est verte).*
 
 | ID | État | Note |
 |---|---|---|
 | 1.1 | Appliqué | `CollectFeedHandler` n'est plus relancé après `recordFailure()` ; `collectOrFail` sert l'appel synchrone. |
-| 1.2 | Appliqué | Un 304 conserve ETag/Last-Modified (fusionné en un seul appel lors du `/simplify`). |
+| 1.2 | Appliqué | Un 304 conserve ETag/Last-Modified. |
 | 1.3 | Appliqué | Verrou `GET_LOCK` par flux dans `CollectFeed` ; `FeedCollectionInProgress` si déjà en cours. |
 | 1.4 | Appliqué | Déduplication par requêtes `IN` par paquets de 500. |
 | 1.5 | Appliqué | `SubscribeToFeed` : double lecture autour d'un verrou. |
-| 1.6 | Partiel | `FeedFetcher` plafonne en streaming, `CURLOPT_ENCODING` et `CURLOPT_PROXY` sont posés. **`MastodonHttpClient` non corrigé.** |
-| 1.7 | Partiel | `Location` relative résolue par `FeedDiscovery::resolve()`. **Non fait :** mise à jour de `canonicalUrl` sur 301/308, pause + incident sur 410. |
-| 1.8 | Partiel | Le cron sélectionne en SQL les flux échus avec abonné actif. **Non fait :** `recordSuccess()` remet toujours `nextCollectionAt` à `null` (donc recollecte à chaque passage), et l'index `idx_feed_next_collection` n'existe pas. |
-| 1.9 | Partiel | DOCTYPE sans entités accepté, `link` non-Atom ciblé (`RSS_LINK`), RDF géré pour les items. **Non fait :** libellé `'(sans titre)'` toujours en dur, charset HTTP ignoré ; titre RDF à revérifier. |
-| 1.10 | Partiel | Journalisation ajoutée à plusieurs endroits. **Non fait :** `IncidentMessage` est toujours instancié par défaut dans le constructeur. |
+| 1.6 | Appliqué | `FeedFetcher` et `MastodonHttpClient` passent par `SafeHttpClient` (plafond en streaming, `max_bytes`, encodage, pas de proxy). |
+| 1.7 | Appliqué | Location relative résolue et revalidée SSRF ; 301/308 mettent à jour l'URL canonique (`Feed::moveTo`) ; 410 met le flux en pause et crée un incident (`FeedGone`). Voir lot 12. |
+| 1.8 | Appliqué | `recordSuccess($now, $delay)` planifie `nextCollectionAt` (0,9 × intervalle) ; le cron sélectionne en SQL les flux échus avec abonné actif ; index `idx_feed_next_collection` (migration `Version20261209100000`). |
+| 1.9 | Appliqué | RDF (titre du canal compris), `link` non-Atom, DOCTYPE sans entités, charset HTTP appliqué quand le XML n'en déclare pas. `'(sans titre)'` reste uniquement comme graine d'identité stable (la changer dupliquerait les articles) ; l'affichage passe par la traduction. |
+| 1.10 | Appliqué | `IncidentMessage` est injecté ; les `catch (\Throwable)` restants journalisent (suivi de synchronisation, relais de notification) ou sont documentés. |
 
-**Écarts connus après `/simplify` :** le verrou `GET_LOCK` est dupliqué (`CollectFeed`, `SubscribeToFeed`, `DigestQueue`) ; un service `NamedLock` partagé a été écarté pour l'instant (change les constructeurs et les tests).
+**Écart connu :** le verrou `GET_LOCK` est dupliqué (`CollectFeed`, `SubscribeToFeed`, `DigestQueue`) ; un service `NamedLock` partagé reste écarté (changerait les constructeurs et les tests).
