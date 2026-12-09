@@ -131,6 +131,32 @@ final class ArticleControllerTest extends WebTestCase
         }
     }
 
+    public function testImageRelayIsCachedPrivatelyAndRevalidatesWithoutFetchingTheSource(): void
+    {
+        $client = static::createClient();
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $user = new User('image-cache-'.bin2hex(random_bytes(8)).'@example.test');
+        $feed = new Feed('https://example.test/'.bin2hex(random_bytes(8)));
+        $article = new Article($feed, new ParsedFeedItem('cache', 'Cache', null, null, '<img src="https://example.test/image.jpg">', null));
+        foreach ([$user, $feed, $article, new Subscription($user, $feed)] as $entity) {
+            $em->persist($entity);
+        }
+        $em->flush();
+        try {
+            $client->loginUser($user);
+            // The ETag is derived from the source URL, so a matching validator is answered before any remote fetch.
+            $client->request('GET', '/api/articles/'.$article->getId().'/images/0', server: ['HTTP_IF_NONE_MATCH' => '"'.hash('sha256', 'https://example.test/image.jpg').'"']);
+            self::assertResponseStatusCodeSame(304);
+            $cacheControl = (string) $client->getResponse()->headers->get('Cache-Control');
+            self::assertStringContainsString('private', $cacheControl);
+            self::assertStringContainsString('max-age=86400', $cacheControl);
+            self::assertStringNotContainsString('no-store', $cacheControl);
+        } finally {
+            $em->getConnection()->executeStatement('DELETE FROM app_user WHERE id = ?', [$user->getId()->toBinary()]);
+            $em->getConnection()->executeStatement('DELETE FROM feed WHERE id = ?', [$feed->getId()->toBinary()]);
+        }
+    }
+
     public function testZenIncludesImagesFromTheSummaryAlongsideTheFullContent(): void
     {
         $client = static::createClient();

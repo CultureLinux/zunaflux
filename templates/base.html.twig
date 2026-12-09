@@ -59,6 +59,7 @@
         {% include '_js_messages.html.twig' %}
         <script src="{{ asset('i18n.js') }}"></script>
         <script src="{{ asset('install-pwa.js') }}" defer></script>
+        <script src="{{ asset('pwa.js') }}" defer></script>
         <div class="toast-stack" data-toast-stack>
             {% for type, messages in app.flashes %}
                 {% for message in messages %}<div class="toast toast--{{ type == 'error' ? 'error' : 'success' }}" role="{{ type == 'error' ? 'alert' : 'status' }}">{{ message|trans }}<button type="button" data-toast-close aria-label="{{ "Fermer"|trans }}">×</button></div>{% endfor %}

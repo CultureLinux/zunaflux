@@ -3,6 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
+const json = (body, init = {}) => ({ ok: true, status: 200, redirected: false, url: 'http://localhost/', headers: { get: () => 'application/json' }, json: async () => body, ...init });
+const withApi = (controller) => fs.readFileSync('assets/reading/api.js', 'utf8').replace(/export class/g, 'class').replace(/export const/g, 'const')
+    + '\n' + fs.readFileSync(controller, 'utf8').replace(/^import .*\n/gm, '');
+
 test('refreshing a subscription opens its localized status dialog', async () => {
     let submitHandler;
     let opened = false;
@@ -37,15 +41,15 @@ test('refreshing a subscription opens its localized status dialog', async () => 
         FormData: class FormData {},
         fetch: async (url, options) => {
             calls.push({ url, options });
-            if (calls.length === 1) return { ok: true, json: async () => ({ runId: 'run-1' }) };
-            return { ok: true, json: async () => ({ entries: [{ title: 'Feed', status: 'collected', new_articles: 2, detail: null }], complete: true }) };
+            if (calls.length === 1) return json({ runId: 'run-1' });
+            return json({ entries: [{ title: 'Feed', status: 'collected', new_articles: 2, detail: null }], complete: true });
         },
         window: { setTimeout() {} },
         HTMLDialogElement: function HTMLDialogElement() {},
     };
     Object.setPrototypeOf(dialog, context.HTMLDialogElement.prototype);
 
-    vm.runInNewContext(fs.readFileSync('assets/controllers/subscription-refresh.js', 'utf8'), context);
+    vm.runInNewContext(withApi('assets/controllers/subscription-refresh.js'), context);
     await submitHandler({ preventDefault() {}, submitter: {} });
 
     assert.deepEqual(calls.map(call => call.url), ['/subscriptions/subscription-1/refresh', '/subscriptions/subscription-1/refresh/run-1']);

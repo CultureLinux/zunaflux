@@ -630,5 +630,10 @@
   "Le site a répondu avec le code HTTP %status%.": "Die Website hat mit dem HTTP-Code %status% geantwortet.",
   "Jeton d’installation invalide.": "Ungültiges Installationstoken.",
   "Jeton d’installation": "Installationstoken",
-  "Valeur de ZUNAFLUX_SETUP_TOKEN sur le serveur.": "Wert von ZUNAFLUX_SETUP_TOKEN auf dem Server."
+  "Valeur de ZUNAFLUX_SETUP_TOKEN sur le serveur.": "Wert von ZUNAFLUX_SETUP_TOKEN auf dem Server.",
+  "Retiré de lire plus tard.": "Aus „Später lesen“ entfernt.",
+  "Raccourcis clavier": "Tastenkürzel",
+  "Disponibles lorsqu’un article est ouvert.": "Verfügbar, wenn ein Artikel geöffnet ist.",
+  "ou": "oder",
+  "Afficher cette aide": "Diese Hilfe anzeigen"
 }

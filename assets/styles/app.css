@@ -384,8 +384,8 @@ main[tabindex="-1"]:focus { outline: none; }
 .zen-actions { padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
 .zen-open { position: relative; min-width: 3rem; }
 .zen-count { position: absolute; top: .05rem; left: 55%; display: inline-flex; min-width: 1.2rem; min-height: 1.2rem; align-items: center; justify-content: center; padding: .1rem .3rem; border-radius: 999px; background: var(--accent); color: var(--accent-foreground); font-size: .65rem; font-weight: 700; line-height: 1; }
-.zen-guide:not([hidden]) { position: absolute; inset: 0; display: grid; place-items: center; padding: 1.5rem; background: rgb(15 20 25 / 85%); }
-.zen-guide > div { max-width: 28rem; padding: 1.5rem; border-radius: .875rem; background: var(--surface); }
+.zen-guide { max-width: 28rem; margin: auto; padding: 1.5rem; border: 0; border-radius: .875rem; background: var(--surface); color: var(--foreground); }
+.zen-guide::backdrop { background: rgb(15 20 25 / 85%); }
 @media (min-width: 768px) {
     .article-row-with-image { grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr); }
     .article-list-image { height: 100%; min-height: 0; aspect-ratio: auto; }

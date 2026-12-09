@@ -34,6 +34,7 @@ final class ArticleController extends AbstractController
     {
     }
     private const PAGE_SIZE = 30;
+    private const IMAGE_CACHE_SECONDS = 86400;
 
     #[Route('/articles', name: 'app_articles', methods: ['GET'])]
     public function index(EntityManagerInterface $entityManager, ReadingCounters $counters): Response
@@ -239,22 +240,27 @@ final class ArticleController extends AbstractController
         if (!isset($urls[$index])) {
             throw $this->createNotFoundException();
         }
+        // The browser keeps the image for a day, keyed on the source URL: a revalidation never reaches the remote site.
+        $response = new Response();
+        $response->setPrivate();
+        $response->setMaxAge(self::IMAGE_CACHE_SECONDS);
+        $response->setEtag(hash('sha256', $urls[$index]));
+        if ($response->isNotModified($request)) {
+            return $response;
+        }
         try {
             $image = $fetcher->fetch($urls[$index]);
         } catch (\InvalidArgumentException|\RuntimeException) {
             throw $this->createNotFoundException();
         }
+        $response->setContent($image['body']);
+        $response->headers->add([
+            'Content-Type' => $image['type'],
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
 
-        return new Response(
-            $image['body'],
-            Response::HTTP_OK,
-            [
-                'Content-Type' => $image['type'],
-                'X-Content-Type-Options' => 'nosniff',
-                'Content-Security-Policy' => "default-src 'none'; sandbox",
-                'Cache-Control' => 'private, no-store',
-            ],
-        );
+        return $response;
     }
 
     #[Route('/api/articles/{id}/state', name: 'app_api_article_state', methods: ['PATCH'])]

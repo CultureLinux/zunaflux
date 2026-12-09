@@ -11,6 +11,7 @@
     "test:browser:list": "playwright test --config=tests/Browser/playwright.config.cjs --list"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
     "@playwright/test": "1.65.1"
   }
 }

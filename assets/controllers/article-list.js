@@ -368,8 +368,21 @@ if (container) {
         if (selectedArticle) window.dispatchEvent(new CustomEvent('zunaflux:mastodon-share', { detail: selectedArticle }));
     }));
     dialogLinks.forEach((link) => link.addEventListener('click', () => dialog.close()));
+    // Focus goes back to the row that was read (or to the next one when the list no longer shows it).
+    const restoreRowFocus = (id, fallbackId) => {
+        for (const candidate of [id, fallbackId]) {
+            if (candidate === undefined || candidate === null) continue;
+            const button = container.querySelector(`[data-article-row-id="${CSS.escape(String(candidate))}"] [data-article-open]`);
+            if (button) { button.focus(); return; }
+        }
+    };
     dialog.addEventListener('close', () => {
-        if (readFilter.value !== '') Promise.allSettled([...pendingStateUpdates]).then(() => loadPage());
+        const closedId = selectedArticle?.id;
+        const position = loadedItems.findIndex((item) => item.id === closedId);
+        const nextId = loadedItems[position + 1]?.id ?? loadedItems[position - 1]?.id;
+        if (readFilter.value !== '') {
+            Promise.allSettled([...pendingStateUpdates]).then(() => loadPage()).then(() => restoreRowFocus(closedId, nextId));
+        } else restoreRowFocus(closedId, nextId);
     });
     const moveArticle = (offset) => {
         const index = loadedItems.findIndex((item) => item.id === selectedArticle?.id);
@@ -378,10 +391,17 @@ if (container) {
     };
     previousButtons.forEach((button) => button.addEventListener('click', () => moveArticle(-1)));
     nextButtons.forEach((button) => button.addEventListener('click', () => moveArticle(1)));
+    const shortcutsDialog = document.querySelector('[data-shortcuts-dialog]');
     document.addEventListener('keydown', (event) => {
-        if (!dialog?.open || ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName)) return;
-        if (event.key === 'ArrowLeft') moveArticle(-1);
-        if (event.key === 'ArrowRight') moveArticle(1);
+        if (!dialog?.open || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+        // Typing keeps its own keys.
+        const target = event.target;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable) return;
+        if (shortcutsDialog?.open || document.querySelector('dialog[open]:not([data-article-dialog])')) return;
+        if (event.key === 'ArrowLeft' || event.key === 'k') moveArticle(-1);
+        else if (event.key === 'ArrowRight' || event.key === 'j') moveArticle(1);
+        else if (event.key === 's' && selectedArticle && !savedButtons[0]?.disabled) performAction({ isSaved: !selectedArticle.isSaved });
+        else if (event.key === '?') shortcutsDialog?.showModal();
     });
 
     desktopLayout.addEventListener('change', () => { if (dialog.open) dialog.close(); });
@@ -439,6 +459,7 @@ if (container) {
                 const openButton = document.createElement('button');
                 openButton.type = 'button';
                 openButton.className = 'block w-full text-left';
+                openButton.dataset.articleOpen = '';
                 openButton.addEventListener('click', () => openArticle(item.id));
                 const source = document.createElement('button');
                 source.type = 'button';
@@ -535,6 +556,10 @@ if (container) {
                     image.src = item.imageUrl;
                     image.alt = '';
                     image.loading = 'lazy';
+                    image.decoding = 'async';
+                    // Explicit 16:9 intrinsic size: the box is reserved before the image arrives (no layout shift).
+                    image.width = 320;
+                    image.height = 180;
                     image.addEventListener('error', () => { imageButton.remove(); row.classList.remove('article-row-with-image'); });
                     imageButton.append(image);
                     row.classList.add('article-row-with-image');

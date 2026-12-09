@@ -630,5 +630,10 @@
   "Le site a répondu avec le code HTTP %status%.": "The site responded with HTTP code %status%.",
   "Jeton d’installation invalide.": "Invalid setup token.",
   "Jeton d’installation": "Setup token",
-  "Valeur de ZUNAFLUX_SETUP_TOKEN sur le serveur.": "Value of ZUNAFLUX_SETUP_TOKEN on the server."
+  "Valeur de ZUNAFLUX_SETUP_TOKEN sur le serveur.": "Value of ZUNAFLUX_SETUP_TOKEN on the server.",
+  "Retiré de lire plus tard.": "Removed from read later.",
+  "Raccourcis clavier": "Keyboard shortcuts",
+  "Disponibles lorsqu’un article est ouvert.": "Available when an article is open.",
+  "ou": "or",
+  "Afficher cette aide": "Show this help"
 }
