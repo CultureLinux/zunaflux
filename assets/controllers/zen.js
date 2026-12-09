@@ -26,6 +26,8 @@ if (zen) {
     const source = zen.querySelector('[data-zen-source]');
     const body = zen.querySelector('[data-zen-body]');
     const message = zen.querySelector('[data-zen-message]');
+    const errorMessage = zen.querySelector('[data-zen-error]');
+    const showError = (text) => { errorMessage.textContent = text; errorMessage.hidden = !text; };
     const complete = zen.querySelector('[data-zen-complete]');
     const guide = zen.querySelector('[data-zen-guide]');
     const previous = zen.querySelector('[data-zen-previous]');
@@ -75,6 +77,7 @@ if (zen) {
         save.textContent = article.isSaved ? '◆' : '◇';
         previous.disabled = index <= 0;
         message.textContent = '';
+        showError('');
     };
     const update = async changes => {
         Object.assign(article, await sendJson(`${articlesEndpoint}/${encodeURIComponent(article.id)}/state`, 'PATCH', changes, article.csrfToken, { fallbackMessage: messages.updateError }));
@@ -82,7 +85,7 @@ if (zen) {
         if (!zen.open) document.dispatchEvent(new Event('zen-state-changed'));
     };
     const act = async (action, swipe = false) => {
-        if (busy || !article || !guide.hidden) return;
+        if (busy || !article || guide.open) return;
         busy = true;
         controls.forEach(button => { button.disabled = true; });
         try {
@@ -96,12 +99,12 @@ if (zen) {
             } else if (action === 'previous' && finished) { await show(); }
             else if (action === 'previous' && index > 0) { index--; await show(); }
             else if (action === 'favorite') { await update({ isFavorite: !article.isFavorite }); favorite.setAttribute('aria-pressed', String(article.isFavorite)); favorite.textContent = article.isFavorite ? '★' : '☆'; message.textContent = article.isFavorite ? messages.favorited : messages.unfavorited; }
-            else if (action === 'save') { await update({ isSaved: true }); save.setAttribute('aria-pressed', 'true'); save.textContent = '◆'; message.textContent = messages.saved; }
+            else if (action === 'save') { await update({ isSaved: !article.isSaved }); save.setAttribute('aria-pressed', String(article.isSaved)); save.textContent = article.isSaved ? '◆' : '◇'; message.textContent = article.isSaved ? messages.saved : messages.unsaved; }
             if (swipe && (index !== previousIndex || finished !== wasFinished) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 content.animate?.([{ opacity: 0.7, transform: `translateX(${action === 'next' ? '12px' : '-12px'})` }, { opacity: 1, transform: 'translateX(0)' }], { duration: 200, easing: 'ease-out' });
             }
             if (action === 'next') await refreshCount();
-        } catch (error) { if (error.name !== 'AbortError') message.textContent = error.message || messages.error; }
+        } catch (error) { if (error.name !== 'AbortError') showError(error.message || messages.error); }
         finally { busy = false; controls.forEach(button => { button.disabled = finished; }); previous.disabled = !finished && index <= 0; }
     };
     open.addEventListener('click', async () => {
@@ -109,20 +112,22 @@ if (zen) {
         zen.showModal();
         requestZenFullscreen(zen, window.matchMedia('(max-width: 767px)').matches);
         refreshCount();
-        guide.hidden = true;
-        try { if (!localStorage.getItem('zunaflux-zen-guide')) guide.hidden = false; } catch (_) { guide.hidden = false; }
+        showError('');
+        let showGuide = false;
+        try { showGuide = !localStorage.getItem('zunaflux-zen-guide'); } catch (_) { showGuide = true; }
+        if (showGuide && !guide.open) guide.showModal();
         items = []; cursor = null; hasMore = false; index = -1; article = null; changed = false; finished = false; complete.hidden = true; title.hidden = false; body.hidden = false; message.classList.remove('sr-only');
         title.textContent = messages.title; original.hidden = true; source.textContent = ''; body.replaceChildren(); message.textContent = messages.loading;
         busy = true; controls.forEach(button => { button.disabled = true; });
         try { await loadMore(); if (items.length) { index = 0; await show(); } else message.textContent = messages.empty; }
-        catch (error) { if (error.name !== 'AbortError') message.textContent = error.message || messages.loadArticles; }
+        catch (error) { if (error.name !== 'AbortError') { message.textContent = ''; showError(error.message || messages.loadArticles); } }
         finally { busy = false; controls.forEach(button => { button.disabled = !article; }); previous.disabled = index <= 0; }
     });
     zen.querySelector('[data-zen-close]').addEventListener('click', closeZen);
     zen.querySelector('[data-zen-complete-close]').addEventListener('click', closeZen);
-    zen.querySelector('[data-zen-help]').addEventListener('click', () => { guide.hidden = false; });
-    zen.querySelector('[data-zen-guide-close]').addEventListener('click', () => { guide.hidden = true; try { localStorage.setItem('zunaflux-zen-guide', '1'); } catch (_) {} });
-    zen.addEventListener('close', () => { if (changed) document.dispatchEvent(new Event('zen-state-changed')); refreshCount(); });
+    zen.querySelector('[data-zen-help]').addEventListener('click', () => { if (!guide.open) guide.showModal(); });
+    zen.querySelector('[data-zen-guide-close]').addEventListener('click', () => { guide.close(); try { localStorage.setItem('zunaflux-zen-guide', '1'); } catch (_) {} });
+    zen.addEventListener('close', () => { if (guide.open) guide.close(); if (changed) document.dispatchEvent(new Event('zen-state-changed')); refreshCount(); });
     previous.addEventListener('click', () => act('previous'));
     next.addEventListener('click', () => act('next'));
     favorite.addEventListener('click', () => act('favorite'));

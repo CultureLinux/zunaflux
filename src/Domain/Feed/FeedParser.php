@@ -6,10 +6,17 @@ namespace App\Domain\Feed;
 
 final class FeedParser
 {
+    /** Stable identity seed for items without id, link or title (changing it would duplicate stored articles). */
+    private const UNTITLED_IDENTITY = '(sans titre)';
+
     private const RSS_LINK = '*[local-name()="link" and namespace-uri()!="http://www.w3.org/2005/Atom"]';
 
-    public function parse(string $xml): ParsedFeed
+    /**
+     * @param string|null $contentType HTTP Content-Type: its charset applies only when the XML declares no encoding itself
+     */
+    public function parse(string $xml, ?string $contentType = null): ParsedFeed
     {
+        $xml = $this->toUtf8($xml, $contentType);
         // A plain DOCTYPE is legitimate (RSS 0.91 feeds declare one) and harmless with
         // LIBXML_NONET: only entity declarations are refused. The check is repeated on the
         // parsed document because a UTF-16 payload evades the textual pre-check.
@@ -38,14 +45,36 @@ final class FeedParser
         }
     }
 
+    private function toUtf8(string $xml, ?string $contentType): string
+    {
+        if (null === $contentType || !preg_match('/charset\s*=\s*"?([A-Za-z0-9_.:-]+)/i', $contentType, $matches)) {
+            return $xml;
+        }
+        $charset = strtoupper($matches[1]);
+        // A BOM or an XML declaration with an encoding is authoritative over the HTTP header.
+        if (in_array($charset, ['UTF-8', 'UTF8'], true) || str_starts_with($xml, "\xEF\xBB\xBF") || str_starts_with($xml, "\xFF\xFE") || str_starts_with($xml, "\xFE\xFF")
+            || preg_match('/^\s*<\?xml[^>]*\sencoding\s*=/i', $xml)) {
+            return $xml;
+        }
+        if (!in_array($charset, array_map('strtoupper', mb_list_encodings()), true)) {
+            return $xml;
+        }
+        $converted = mb_convert_encoding($xml, 'UTF-8', $charset);
+
+        return is_string($converted) ? $converted : $xml;
+    }
+
     private function parseAtom(\DOMXPath $xpath): ParsedFeed
     {
         $items = [];
         foreach ($xpath->query('/*[local-name()="feed"]/*[local-name()="entry"]') ?: [] as $entry) {
+            if (!$entry instanceof \DOMElement) {
+                continue;
+            }
             $id = $this->text($xpath, './*[local-name()="id"]', $entry);
             $url = $this->attribute($xpath, './*[local-name()="link"][@rel="alternate" or not(@rel)][1]', 'href', $entry);
-            $title = $this->text($xpath, './*[local-name()="title"]', $entry) ?? '(sans titre)';
-            $identity = $id ?: ($url ? hash('sha256', $url) : hash('sha256', $title.$this->text($xpath, './*[local-name()="updated"]', $entry)));
+            $title = $this->text($xpath, './*[local-name()="title"]', $entry) ?? '';
+            $identity = $id ?: ($url ? hash('sha256', $url) : hash('sha256', ('' === $title ? self::UNTITLED_IDENTITY : $title).$this->text($xpath, './*[local-name()="updated"]', $entry)));
             $items[] = new ParsedFeedItem(
                 $identity,
                 $title,
@@ -68,10 +97,13 @@ final class FeedParser
         $items = [];
         foreach ($xpath->query('/*[local-name()="rss" or local-name()="RDF"]/*[local-name()="channel"]/*[local-name()="item"] | '
 .'/*[local-name()="RDF"]/*[local-name()="item"]') ?: [] as $item) {
+            if (!$item instanceof \DOMElement) {
+                continue;
+            }
             $url = $this->text($xpath, './'.self::RSS_LINK, $item);
             $guid = $this->text($xpath, './*[local-name()="guid"]', $item);
-            $title = $this->text($xpath, './*[local-name()="title"]', $item) ?? '(sans titre)';
-            $identity = $guid ?: ($url ? hash('sha256', $url) : hash('sha256', $title.$this->text($xpath, './*[local-name()="pubDate"]', $item)));
+            $title = $this->text($xpath, './*[local-name()="title"]', $item) ?? '';
+            $identity = $guid ?: ($url ? hash('sha256', $url) : hash('sha256', ('' === $title ? self::UNTITLED_IDENTITY : $title).$this->text($xpath, './*[local-name()="pubDate"]', $item)));
             $items[] = new ParsedFeedItem(
                 $identity,
                 $title,
@@ -88,15 +120,17 @@ final class FeedParser
 
     private function text(\DOMXPath $xpath, string $query, ?\DOMNode $context = null): ?string
     {
-        $node = $xpath->query($query, $context)->item(0);
-        $value = $node ? trim($node->textContent) : '';
+        $nodes = $xpath->query($query, $context);
+        $node = false === $nodes ? null : $nodes->item(0);
+        $value = $node instanceof \DOMNode ? trim($node->textContent) : '';
 
         return '' === $value ? null : $value;
     }
 
     private function attribute(\DOMXPath $xpath, string $query, string $attribute, ?\DOMNode $context = null): ?string
     {
-        $node = $xpath->query($query, $context)->item(0);
+        $nodes = $xpath->query($query, $context);
+        $node = false === $nodes ? null : $nodes->item(0);
         $value = $node instanceof \DOMElement ? trim($node->getAttribute($attribute)) : '';
 
         return '' === $value ? null : $value;

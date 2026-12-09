@@ -2,3 +2,10 @@ framework:
     asset_mapper:
         paths:
             - assets/
+
+when@test:
+    framework:
+        asset_mapper:
+            # Symfony 8.2 made unresolved imports an exception in debug mode. The PHPUnit job does not build
+            # Tailwind, so `@import "tailwindcss"` stays unresolved there: log it instead of failing every page.
+            missing_import_mode: warn

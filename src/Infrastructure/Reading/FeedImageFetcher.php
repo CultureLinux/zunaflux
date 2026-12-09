@@ -39,7 +39,7 @@ final readonly class FeedImageFetcher
         }
         $info = @getimagesizefromstring($response->body);
         $type = $info['mime'] ?? '';
-        if (!in_array($type, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true) || ($info[0] * $info[1]) > 40_000_000) {
+        if (false === $info || !in_array($type, ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], true) || ($info[0] * $info[1]) > 40_000_000) {
             throw new \RuntimeException('Unsupported image.');
         }
 

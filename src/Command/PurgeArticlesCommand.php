@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Command;
 
 use App\Application\Maintenance\ArticleRetention;
+use App\Application\Maintenance\DiagnosticsRetention;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -15,7 +16,7 @@ use Psr\Log\LoggerInterface;
 #[AsCommand(name: 'app:maintenance:purge-articles', description: 'Supprime par lots les articles arrivés à rétention.')]
 final class PurgeArticlesCommand extends Command
 {
-    public function __construct(private readonly ArticleRetention $retention, private readonly LoggerInterface $logger)
+    public function __construct(private readonly ArticleRetention $retention, private readonly LoggerInterface $logger, private readonly ?DiagnosticsRetention $diagnostics = null)
     {
         parent::__construct();
     }
@@ -39,6 +40,11 @@ final class PurgeArticlesCommand extends Command
         $deleted = $this->retention->purge($batchSize, $maxSeconds);
         $this->logger->info('Article retention purge completed.', ['deleted_articles' => $deleted]);
         $output->writeln(sprintf('Articles supprimés : %d', $deleted));
+        if (null !== $this->diagnostics) {
+            $history = $this->diagnostics->purge(max(1, min(10000, $batchSize * 10)), $maxSeconds);
+            $this->logger->info('Diagnostics retention purge completed.', ['deleted_rows' => $history]);
+            $output->writeln(sprintf('Historique supprimé : %d ligne(s)', array_sum($history)));
+        }
 
         return Command::SUCCESS;
     }

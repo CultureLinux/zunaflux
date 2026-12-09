@@ -68,7 +68,9 @@ final class ArticleListRepositoryTest extends RollbackKernelTestCase
         self::assertSame([(string) $favorite->getId()], $ids($repository->findPage($user, new ArticleListFilter(favorite: true), 10)));
         self::assertCount(3, $repository->findPage($user, new ArticleListFilter(subscription: $subscription->getId(), category: $category->getId()), 10));
         self::assertSame([], $repository->findPage($user, new ArticleListFilter(subscription: Uuid::v7()), 10));
-        self::assertSame([(string) $plain->getId()], $ids($repository->findPage($user, new ArticleListFilter(search: 'ARTICLE PLAIN'), 10)));
+        // This test runs in a rolled-back transaction, which an InnoDB FULLTEXT index cannot see: words of 3+ letters
+        // are covered with committed data in ArticleControllerTest. A short word exercises the LIKE path here.
+        self::assertSame([(string) $plain->getId()], $ids($repository->findPage($user, new ArticleListFilter(search: 'PL'), 10)));
         self::assertSame([], $repository->findPage($user, new ArticleListFilter(from: new \DateTimeImmutable('+1 day')), 10));
         self::assertCount(3, $repository->findPage($user, new ArticleListFilter(to: new \DateTimeImmutable('+1 day')), 10));
     }

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Security;
 
+use App\Repository\SubscriptionRepository;
 use App\Entity\Category;
 use App\Entity\User;
 use App\Security\Voter\ArticleVoter;
@@ -44,7 +45,7 @@ final class VotersTest extends RollbackKernelTestCase
         $this->subscribe($reader, $feed);
         $this->subscribe($disabledReader, $feed)->disable();
         $this->em->flush();
-        $voter = new ArticleVoter($this->em);
+        $voter = new ArticleVoter(self::getContainer()->get(SubscriptionRepository::class));
 
         self::assertSame(VoterInterface::ACCESS_GRANTED, $voter->vote($this->token($reader), $article, [ArticleVoter::READ]));
         self::assertSame(VoterInterface::ACCESS_DENIED, $voter->vote($this->token($stranger), $article, [ArticleVoter::READ]));
@@ -62,7 +63,7 @@ final class VotersTest extends RollbackKernelTestCase
         self::assertSame(VoterInterface::ACCESS_ABSTAIN, (new SubscriptionVoter())->vote($token, $subscription, ['SOMETHING_ELSE']));
         self::assertSame(VoterInterface::ACCESS_ABSTAIN, (new SubscriptionVoter())->vote($token, $user, [SubscriptionVoter::MANAGE]));
         self::assertSame(VoterInterface::ACCESS_ABSTAIN, (new CategoryVoter())->vote($token, $subscription, [CategoryVoter::MANAGE]));
-        self::assertSame(VoterInterface::ACCESS_ABSTAIN, (new ArticleVoter($this->em))->vote($token, $subscription, [ArticleVoter::READ]));
+        self::assertSame(VoterInterface::ACCESS_ABSTAIN, (new ArticleVoter(self::getContainer()->get(SubscriptionRepository::class)))->vote($token, $subscription, [ArticleVoter::READ]));
     }
 
     private function token(User $user): UsernamePasswordToken

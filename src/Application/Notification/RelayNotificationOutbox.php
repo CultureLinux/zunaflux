@@ -10,7 +10,7 @@ use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class RelayNotificationOutbox
+final readonly class RelayNotificationOutbox implements OutboxRelay
 {
     public function __construct(
         private Connection $connection,

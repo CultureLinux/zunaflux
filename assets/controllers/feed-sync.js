@@ -1,3 +1,7 @@
+import { ApiError, fetchJson } from '../reading/api.js';
+
+// An HTTP failure keeps its stage and status for the message; anything else (network, abort) is a network error.
+const request = (stage, url, options) => fetchJson(url, options).catch(error => { throw error instanceof ApiError && error.status ? {stage, status: error.status} : error; });
 document.querySelectorAll('[data-feed-sync-form]').forEach(form => {
     const dialog = document.querySelector('[data-feed-sync-dialog]');
     if (!(dialog instanceof HTMLDialogElement)) return;
@@ -8,14 +12,10 @@ document.querySelectorAll('[data-feed-sync-form]').forEach(form => {
         dialog.showModal(); log.textContent = form.dataset.feedSyncQueued;
         try {
             const csrfToken = form.querySelector('input[name="_token"]')?.value;
-            const response = await fetch(form.action, {method: 'POST', headers: {Accept: 'application/json', 'X-CSRF-Token': csrfToken}, body: new FormData(form, event.submitter)});
-            if (!response.ok) throw {stage: 'lancement', status: response.status};
-            const {runId} = await response.json();
+            const {runId} = await request('lancement', form.action, {method: 'POST', headers: {'X-CSRF-Token': csrfToken}, body: new FormData(form, event.submitter)});
             const poll = async () => {
                 if (dialog.open === false) return;
-                const status = await fetch(`/admin/feed-sync/${runId}`);
-                if (!status.ok) throw {stage: 'suivi', status: status.status};
-                const result = await status.json();
+                const result = await request('suivi', `/admin/feed-sync/${runId}`);
                 const labels = {pending: ['◌', form.dataset.feedSyncStatusPending, 'text-muted'], running: ['↻', form.dataset.feedSyncStatusRunning, 'text-accent'], collected: ['✓', form.dataset.feedSyncStatusCollected, 'text-success'], no_new_articles: ['–', form.dataset.feedSyncStatusEmpty, 'text-muted'], error: ['✕', form.dataset.feedSyncStatusError, 'text-danger']};
                 log.replaceChildren();
                 for (const entry of result.entries) {

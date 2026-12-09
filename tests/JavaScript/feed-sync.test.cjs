@@ -3,6 +3,10 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 
+const json = (body, init = {}) => ({ ok: true, status: 200, redirected: false, url: 'http://localhost/', headers: { get: () => 'application/json' }, json: async () => body, ...init });
+const withApi = (controller) => fs.readFileSync('assets/reading/api.js', 'utf8').replace(/export class/g, 'class').replace(/export const/g, 'const')
+    + '\n' + fs.readFileSync(controller, 'utf8').replace(/^import .*\n/gm, '');
+
 test('synchronization labels are supplied by the translated template', () => {
     const template = fs.readFileSync('templates/admin/index.html.twig', 'utf8');
 
@@ -53,15 +57,15 @@ test('a failed status poll identifies the HTTP error without exposing its body',
         FormData: class FormData {},
         fetch: async (url, options) => {
             calls.push({ url, options });
-            if (calls.length === 1) return { ok: true, json: async () => ({ runId: 'run-1' }) };
-            return { ok: false, status: 404, text: async () => 'private server response' };
+            if (calls.length === 1) return json({ runId: 'run-1' });
+            return json({ error: 'private server response' }, { ok: false, status: 404 });
         },
         window: { setTimeout() {} },
         HTMLDialogElement: function HTMLDialogElement() {},
     };
     Object.setPrototypeOf(dialog, context.HTMLDialogElement.prototype);
 
-    vm.runInNewContext(fs.readFileSync('assets/controllers/feed-sync.js', 'utf8'), context);
+    vm.runInNewContext(withApi('assets/controllers/feed-sync.js'), context);
     await submit({ preventDefault() {}, submitter: {} });
 
     assert.deepEqual(calls.map(call => call.url), ['/admin/feed-sync', '/admin/feed-sync/run-1']);

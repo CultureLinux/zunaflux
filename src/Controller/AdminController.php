@@ -4,35 +4,53 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Application\Administration\DeleteUserAccount;
 use App\Application\Administration\AdminStatistics;
+use App\Application\Administration\DeleteUserAccount;
+use App\Application\Administration\FeedAdministration;
+use App\Application\Administration\RegistrationLimit;
+use App\Application\Administration\UserAccountAdministration;
+use App\Application\Exception\BusinessRuleViolation;
+use App\Application\Exception\UserInputError;
 use App\Application\Feed\FeedSyncRunService;
 use App\Entity\Feed;
 use App\Entity\FeedIncident;
-use App\Entity\FeedIncidentOccurrence;
-use App\Entity\Subscription;
 use App\Entity\User;
-use App\Repository\FeedRepository;
-use App\Repository\UserRepository;
 use App\Entity\UserPreference;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Repository\FeedIncidentOccurrenceRepository;
+use App\Repository\FeedIncidentRepository;
+use App\Repository\FeedRepository;
+use App\Repository\SubscriptionRepository;
+use App\Repository\UserPreferenceRepository;
+use App\Repository\UserRepository;
+use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
+use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Uid\Uuid;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 final class AdminController extends AbstractController
 {
+    public function __construct(
+        private readonly UserRepository $users,
+        private readonly FeedRepository $feeds,
+        private readonly SubscriptionRepository $subscriptions,
+        private readonly FeedIncidentRepository $incidents,
+        private readonly FeedIncidentOccurrenceRepository $incidentOccurrences,
+        private readonly UserPreferenceRepository $preferences,
+    ) {
+    }
+
     #[Route('/admin/feeds/{id}/delete', name: 'app_admin_feed_delete', methods: ['POST'])]
-    public function deleteFeed(string $id, Request $r, EntityManagerInterface $em): Response
+    public function deleteFeed(string $id, Request $r, FeedAdministration $feedAdministration): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
         try {
-            $feed = $em->getRepository(Feed::class)->find(Uuid::fromString($id));
+            $feed = $this->feeds->find(Uuid::fromString($id));
         } catch (\InvalidArgumentException) {
             $feed = null;
         }
@@ -43,37 +61,28 @@ final class AdminController extends AbstractController
             throw $this->createAccessDeniedException();
         }
         $scope = $r->request->getString('scope');
-        if (!in_array($scope, ['incident', 'unused'], true)) {
+        if (!in_array($scope, [FeedAdministration::SCOPE_INCIDENT, FeedAdministration::SCOPE_UNUSED], true)) {
             throw $this->createAccessDeniedException();
         }
-        $em->wrapInTransaction(function () use ($em, $feed, $scope): void {
-            $em->lock($feed, \Doctrine\DBAL\LockMode::PESSIMISTIC_WRITE);
-            if ('unused' === $scope && $em->getRepository(Subscription::class)->count(['feed' => $feed]) > 0) {
-                throw new \Symfony\Component\HttpKernel\Exception\ConflictHttpException('Ce flux possède désormais un abonnement.');
-            }
-            if (
-                'incident' === $scope
-                && !$em->getRepository(FeedIncident::class)->findOneBy(['feed' => $feed, 'acknowledgedAt' => null]) instanceof FeedIncident
-            ) {
-                throw new \Symfony\Component\HttpKernel\Exception\ConflictHttpException('Cet incident n’est plus ouvert.');
-            }
-            $em->remove($feed);
-            $em->flush();
-        });
+        try {
+            $feedAdministration->delete($feed, $scope);
+        } catch (BusinessRuleViolation $violation) {
+            throw new ConflictHttpException($violation->getMessage(), $violation);
+        }
         $this->addFlash('success', 'Flux et données associées supprimés pour tous les comptes.');
 
         return $this->redirectToRoute('app_admin');
     }
 
     #[Route('/admin', name: 'app_admin', methods: ['GET'])]
-    public function index(Request $r, EntityManagerInterface $em, \App\Application\Administration\RegistrationLimit $registrationLimit, AdminStatistics $statistics, FeedRepository $feeds): Response
+    public function index(Request $r, RegistrationLimit $registrationLimit, AdminStatistics $statistics): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
-        $users = $em->getRepository(User::class)->findBy([], ['createdAt' => 'DESC']);
+        $users = $this->users->findBy([], ['createdAt' => 'DESC']);
         $requestedUser = $r->query->getString('stats_user');
         $statsUser = null;
         if ('' !== $requestedUser && 'all' !== $requestedUser) {
-            $statsUser = Uuid::isValid($requestedUser) ? $em->getRepository(User::class)->find(Uuid::fromString($requestedUser)) : null;
+            $statsUser = Uuid::isValid($requestedUser) ? $this->users->find(Uuid::fromString($requestedUser)) : null;
             if (!$statsUser instanceof User) {
                 throw $this->createNotFoundException();
             }
@@ -88,18 +97,12 @@ final class AdminController extends AbstractController
         $incidentTimezone = 'Europe/Paris';
         $currentUser = $this->getUser();
         if ($currentUser instanceof User) {
-            $preference = $em->getRepository(UserPreference::class)->findOneBy(['user' => $currentUser]);
+            $preference = $this->preferences->findOneBy(['user' => $currentUser]);
             if ($preference instanceof UserPreference) {
                 $incidentTimezone = $preference->getTimezone();
             }
         }
-        $incidents = $em->getRepository(FeedIncident::class)->findBy(['acknowledgedAt' => null]);
-        $incidentHistory = [];
-        foreach ($incidents as $incident) {
-            $incidentHistory[(string) $incident->getId()] = $em
-                ->getRepository(FeedIncidentOccurrence::class)
-                ->findBy(['incident' => $incident], ['occurredAt' => 'ASC']);
-        }
+        $incidents = $this->incidents->findOpen();
 
         return $this->render(
             'admin/index.html.twig',
@@ -110,11 +113,11 @@ final class AdminController extends AbstractController
                 'stats' => $statistics->activity($statsUser),
                 'registrationLimit' => $registrationLimit->effectiveLimit(),
                 'registrationLimitLocked' => null !== $registrationLimit->environmentLimit(),
-                'unusedFeeds' => $feeds->findUnused(),
+                'unusedFeeds' => $this->feeds->findUnused(),
                 'incidents' => $incidents,
-                'incidentHistory' => $incidentHistory,
-                'feedCount' => $em->getRepository(Feed::class)->count([]),
-                'subscriptionCount' => $em->getRepository(Subscription::class)->count([]),
+                'incidentHistory' => $this->incidentOccurrences->historyOf($incidents),
+                'feedCount' => $this->feeds->count([]),
+                'subscriptionCount' => $this->subscriptions->count([]),
                 'syncCategories' => $syncTargets['categories'],
                 'syncFeeds' => $syncTargets['feeds'],
                 'queueCount' => $worker['queueCount'],
@@ -125,7 +128,7 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/admin/registration-limit', name: 'app_admin_registration_limit', methods: ['POST'])]
-    public function registrationLimit(Request $r, \App\Application\Administration\RegistrationLimit $limit, \Psr\Log\LoggerInterface $logger): Response
+    public function registrationLimit(Request $r, RegistrationLimit $limit): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
         if (!$this->isCsrfTokenValid('registration-limit', $r->request->getString('_token'))) {
@@ -137,7 +140,7 @@ final class AdminController extends AbstractController
         $value = $r->request->getString('account_limit');
         try {
             if ('' !== $value && (!ctype_digit($value) || (string) (int) $value !== $value)) {
-                throw new \App\Application\Exception\UserInputError('Saisissez un entier positif.');
+                throw new UserInputError('Saisissez un entier positif.');
             }
             $limit->update('' === $value ? null : (int) $value);
             $this->addFlash('success', 'Limite d’inscriptions enregistrée.');
@@ -152,12 +155,11 @@ final class AdminController extends AbstractController
     public function retry(
         string $id,
         Request $r,
-        EntityManagerInterface $em,
         FeedSyncRunService $syncRuns,
     ): Response {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
         try {
-            $incident = $em->getRepository(FeedIncident::class)->find(Uuid::fromString($id));
+            $incident = $this->incidents->find(Uuid::fromString($id));
         } catch (\InvalidArgumentException) {
             $incident = null;
         }
@@ -168,7 +170,7 @@ final class AdminController extends AbstractController
             throw $this->createAccessDeniedException();
         }
         if (null !== $incident->getAcknowledgedAt()) {
-            throw new \Symfony\Component\HttpKernel\Exception\ConflictHttpException('Cet incident n’est plus ouvert.');
+            throw new ConflictHttpException('Cet incident n’est plus ouvert.');
         }
         // The collection runs in the worker; the dialog follows it through the sync run and the
         // handler drops the incident as soon as the collection succeeds.
@@ -182,10 +184,10 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/admin/users/{id}', name: 'app_admin_user_update', methods: ['POST'])]
-    public function update(string $id, Request $r, EntityManagerInterface $em, UserRepository $users): Response
+    public function update(string $id, Request $r, UserAccountAdministration $accounts): Response
     {
         try {
-            $u = $em->getRepository(User::class)->find(Uuid::fromString($id));
+            $u = $this->users->find(Uuid::fromString($id));
         } catch (\InvalidArgumentException) {
             $u = null;
         }
@@ -195,22 +197,12 @@ final class AdminController extends AbstractController
         if (!$this->isCsrfTokenValid('admin-user-'.$id, $r->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        $keepsAdmin = '1' === $r->request->getString('enabled') && '1' === $r->request->getString('admin');
-        if (
-            $u->isAdmin()
-            && $u->isActive()
-            && !$keepsAdmin
-            && 0 === $users->countOtherActiveAdministrators($u)
-        ) {
-            $this->addFlash('error', 'Impossible de désactiver ou de rétrograder le dernier administrateur actif.');
-
-            return $this->redirectToRoute('app_admin');
-        }
-        '1' === $r->request->getString('enabled') ? $u->enable() : $u->disable();
-        '1' === $r->request->getString('admin') ? $u->addRole('ROLE_ADMIN') : $u->removeAdminRole();
         $limit = $r->request->getString('subscription_limit');
-        $u->setSubscriptionLimit('' === $limit ? null : (int) $limit);
-        $em->flush();
+        try {
+            $accounts->update($u, '1' === $r->request->getString('enabled'), '1' === $r->request->getString('admin'), '' === $limit ? null : (int) $limit);
+        } catch (BusinessRuleViolation $violation) {
+            $this->addFlash('error', $violation->getMessage());
+        }
 
         return $this->redirectToRoute('app_admin');
     }
@@ -220,10 +212,10 @@ final class AdminController extends AbstractController
      * a link must not be able to switch an administrator into another account.
      */
     #[Route('/admin/users/{id}/impersonate', name: 'app_admin_user_impersonate', methods: ['POST'])]
-    public function impersonate(string $id, Request $r, EntityManagerInterface $em, TokenStorageInterface $tokens): Response
+    public function impersonate(string $id, Request $r, TokenStorageInterface $tokens): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
-        $u = Uuid::isValid($id) ? $em->getRepository(User::class)->find(Uuid::fromString($id)) : null;
+        $u = Uuid::isValid($id) ? $this->users->find(Uuid::fromString($id)) : null;
         if (!$u instanceof User || !$u->isActive()) {
             throw $this->createNotFoundException();
         }
@@ -245,34 +237,18 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/admin/users', name: 'app_admin_user_create', methods: ['POST'])]
-    public function createUser(
-        Request $r,
-        EntityManagerInterface $em,
-        UserPasswordHasherInterface $hasher,
-        \App\Application\Administration\RegistrationLimit $limit,
-        \Psr\Log\LoggerInterface $logger,
-    ): Response {
+    public function createUser(Request $r, UserAccountAdministration $accounts, LoggerInterface $logger): Response
+    {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
         if (!$this->isCsrfTokenValid('admin-user-create', $r->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
         try {
-            $user = new User($r->request->getString('email'));
-            $password = $r->request->getString('password');
-            if (mb_strlen($password) < 12) {
-                throw new \App\Application\Exception\UserInputError('Le mot de passe doit contenir au moins 12 caractères.');
-            }
-            $user->setPasswordHash($hasher->hashPassword($user, $password));
-            if ('1' === $r->request->getString('admin')) {
-                $user->addRole('ROLE_ADMIN');
-            }
-            $over = null !== $limit->effectiveLimit() && $em->getRepository(User::class)->count([]) >= $limit->effectiveLimit();
-            $em->persist($user);
-            $em->flush();
-            $this->addFlash($over ? 'warning' : 'success', $over ? 'Compte créé malgré la limite d’inscriptions.' : 'Compte créé.');
+            $beyondLimit = $accounts->create($r->request->getString('email'), $r->request->getString('password'), '1' === $r->request->getString('admin'));
+            $this->addFlash($beyondLimit ? 'warning' : 'success', $beyondLimit ? 'Compte créé malgré la limite d’inscriptions.' : 'Compte créé.');
         } catch (\InvalidArgumentException $e) {
             $this->addFlash('error', $e->getMessage());
-        } catch (\Doctrine\DBAL\Exception\UniqueConstraintViolationException) {
+        } catch (UniqueConstraintViolationException) {
             $this->addFlash('error', 'Un compte existe déjà pour cette adresse e-mail.');
         } catch (\Throwable $e) {
             $logger->error('Admin user creation failed.', ['exception' => $e]);
@@ -297,10 +273,10 @@ final class AdminController extends AbstractController
     }
 
     #[Route('/admin/incidents/{id}/acknowledge', name: 'app_admin_incident_acknowledge', methods: ['POST'])]
-    public function acknowledge(string $id, Request $r, EntityManagerInterface $em): Response
+    public function acknowledge(string $id, Request $r, FeedAdministration $feedAdministration): Response
     {
         try {
-            $incident = $em->getRepository(FeedIncident::class)->find(Uuid::fromString($id));
+            $incident = $this->incidents->find(Uuid::fromString($id));
         } catch (\InvalidArgumentException) {
             $incident = null;
         }
@@ -310,17 +286,16 @@ final class AdminController extends AbstractController
         if (!$this->isCsrfTokenValid('incident-'.$id, $r->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        $incident->acknowledge();
-        $em->flush();
+        $feedAdministration->acknowledge($incident);
 
         return $this->redirectToRoute('app_admin');
     }
 
     #[Route('/admin/users/{id}/delete', name: 'app_admin_user_delete', methods: ['POST'])]
-    public function delete(string $id, Request $r, EntityManagerInterface $em, DeleteUserAccount $deletion): Response
+    public function delete(string $id, Request $r, DeleteUserAccount $deletion): Response
     {
         try {
-            $u = $em->getRepository(User::class)->find(Uuid::fromString($id));
+            $u = $this->users->find(Uuid::fromString($id));
         } catch (\InvalidArgumentException) {
             $u = null;
         }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Application;
 
+use App\Repository\SubscriptionRepository;
+use App\Repository\ArticleStateRepository;
 use App\Application\Reading\ArticleStateService;
 use App\Entity\ArticleState;
 use App\Tests\Support\FrozenClock;
@@ -95,7 +97,7 @@ final class ArticleStateServiceTest extends RollbackKernelTestCase
         $article = $this->article($feed);
         $this->subscribe($user, $feed);
         $this->em->flush();
-        $service = new ArticleStateService($this->em, new FrozenClock(new \DateTimeImmutable('2030-05-05 10:00:00')));
+        $service = new ArticleStateService($this->em, self::getContainer()->get(ArticleStateRepository::class), self::getContainer()->get(SubscriptionRepository::class), new FrozenClock(new \DateTimeImmutable('2030-05-05 10:00:00')));
 
         $state = $service->update($user, $article, ['isRead' => true]);
 

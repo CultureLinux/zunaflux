@@ -11,7 +11,9 @@ use App\Entity\User;
 use App\Security\Voter\ArticleVoter;
 use App\Security\Voter\CategoryVoter;
 use App\Security\Voter\SubscriptionVoter;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Repository\ArticleRepository;
+use App\Repository\CategoryRepository;
+use App\Repository\SubscriptionRepository;
 use Symfony\Component\Uid\Uuid;
 
 /**
@@ -31,9 +33,9 @@ trait ResolvesOwnedEntities
     }
 
     /** Unknown and foreign subscriptions are both refused (403), never revealed. */
-    private function ownedSubscription(string $id, EntityManagerInterface $entityManager): Subscription
+    private function ownedSubscription(string $id, SubscriptionRepository $subscriptions): Subscription
     {
-        $subscription = Uuid::isValid($id) ? $entityManager->getRepository(Subscription::class)->find(Uuid::fromString($id)) : null;
+        $subscription = Uuid::isValid($id) ? $subscriptions->find(Uuid::fromString($id)) : null;
         if (!$subscription instanceof Subscription) {
             throw $this->createAccessDeniedException();
         }
@@ -42,9 +44,9 @@ trait ResolvesOwnedEntities
         return $subscription;
     }
 
-    private function ownedCategory(string $id, EntityManagerInterface $entityManager): Category
+    private function ownedCategory(string $id, CategoryRepository $categories): Category
     {
-        $category = Uuid::isValid($id) ? $entityManager->getRepository(Category::class)->find(Uuid::fromString($id)) : null;
+        $category = Uuid::isValid($id) ? $categories->find(Uuid::fromString($id)) : null;
         if (!$category instanceof Category) {
             throw $this->createAccessDeniedException();
         }
@@ -54,9 +56,9 @@ trait ResolvesOwnedEntities
     }
 
     /** An article the account cannot read does not exist as far as it is concerned (404). */
-    private function readableArticle(string $id, EntityManagerInterface $entityManager): Article
+    private function readableArticle(string $id, ArticleRepository $articles): Article
     {
-        $article = Uuid::isValid($id) ? $entityManager->getRepository(Article::class)->find(Uuid::fromString($id)) : null;
+        $article = Uuid::isValid($id) ? $articles->find(Uuid::fromString($id)) : null;
         if (!$article instanceof Article || !$this->isGranted(ArticleVoter::READ, $article)) {
             throw $this->createNotFoundException();
         }

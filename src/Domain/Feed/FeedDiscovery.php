@@ -15,7 +15,7 @@ final class FeedDiscovery
                 $xml = new \DOMDocument();
                 if ($xml->loadXML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING) && $xml->documentElement instanceof \DOMElement) {
                     $root = $xml->documentElement;
-                    if ('rss' === strtolower($root->localName)) {
+                    if ('rss' === strtolower($root->localName ?? '')) {
                         return [['url' => $baseUrl, 'title' => 'Flux RSS']];
                     }
                     if ('feed' === $root->localName && 'http://www.w3.org/2005/Atom' === $root->namespaceURI) {

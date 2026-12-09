@@ -9,6 +9,7 @@ use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'push_subscription')]
+#[ORM\Index(name: 'idx_push_user', columns: ['user_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_push_endpoint_hash', columns: ['endpoint_hash'])]
 final class PushSubscription
 {

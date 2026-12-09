@@ -4,18 +4,17 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Application\Installation\CreateInitialAdministrator;
-use App\Entity\User;
+use App\Application\Administration\AccountRegistration;
+use App\Application\Administration\CredentialPolicy;
 use App\Application\Administration\RegistrationLimit;
-use App\Repository\UserRepository;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Application\Exception\AccountAlreadyExists;
+use App\Application\Installation\CreateInitialAdministrator;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Authentication\AuthenticationUtils;
-use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
 
 final class SecurityController extends AbstractController
@@ -48,11 +47,11 @@ final class SecurityController extends AbstractController
         if ($tokenRequired && !hash_equals($setupToken, $request->request->getString('setup_token'))) {
             $errors['setup_token'] = 'Jeton d’installation invalide.';
         }
-        if (filter_var($data['email'], FILTER_VALIDATE_EMAIL) === false) {
-            $errors['email'] = 'Saisissez une adresse e-mail valide.';
+        if (null !== $violation = CredentialPolicy::emailViolation($data['email'])) {
+            $errors['email'] = $violation;
         }
-        if (mb_strlen($password) < 12) {
-            $errors['password'] = 'Le mot de passe doit contenir au moins 12 caractères.';
+        if (null !== $violation = CredentialPolicy::passwordViolation($password)) {
+            $errors['password'] = $violation;
         }
         if ([] !== $errors) {
             return $this->render('security/setup.html.twig', ['data' => $data, 'errors' => $errors, 'tokenRequired' => $tokenRequired], new Response(status: Response::HTTP_UNPROCESSABLE_ENTITY));
@@ -79,9 +78,7 @@ final class SecurityController extends AbstractController
     #[Route('/register', name: 'app_register', methods: ['GET', 'POST'])]
     public function register(
         Request $request,
-        UserRepository $users,
-        EntityManagerInterface $entityManager,
-        UserPasswordHasherInterface $passwordHasher,
+        AccountRegistration $registration,
         bool $publicRegistration,
         RegistrationLimit $registrationLimit,
         #[Autowire(service: 'limiter.register')] RateLimiterFactoryInterface $registerLimiter,
@@ -104,14 +101,9 @@ final class SecurityController extends AbstractController
         $email = trim((string) $request->request->get('email'));
         $password = (string) $request->request->get('password');
 
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            $this->addFlash('error', 'Saisissez une adresse e-mail valide.');
-
-            return $this->redirectToRoute('app_register');
-        }
-
-        if (mb_strlen($password) < 12) {
-            $this->addFlash('error', 'Le mot de passe doit contenir au moins 12 caractères.');
+        $violation = CredentialPolicy::emailViolation($email) ?? CredentialPolicy::passwordViolation($password);
+        if (null !== $violation) {
+            $this->addFlash('error', $violation);
 
             return $this->redirectToRoute('app_register');
         }
@@ -123,23 +115,13 @@ final class SecurityController extends AbstractController
             return $this->render('security/register.html.twig', [], new Response(status: Response::HTTP_TOO_MANY_REQUESTS));
         }
 
-        $user = new User($email);
-        if ($users->findOneBy(['emailNormalized' => $user->getUserIdentifier()]) !== null) {
-            $this->addFlash('error', 'Un compte existe déjà pour cette adresse e-mail.');
+        try {
+            $created = $registration->register($email, $password);
+        } catch (AccountAlreadyExists $exception) {
+            $this->addFlash('error', $exception->getMessage());
 
             return $this->redirectToRoute('app_register');
         }
-
-        $user->setPasswordHash($passwordHasher->hashPassword($user, $password));
-        $created = $entityManager->wrapInTransaction(function () use ($registrationLimit, $entityManager, $user): bool {
-            if ($registrationLimit->isFull(true)) {
-                return false;
-            }
-            $entityManager->persist($user);
-            $entityManager->flush();
-
-            return true;
-        });
         if (!$created) {
             return $this->render('security/registration_full.html.twig', [], new Response(status: Response::HTTP_FORBIDDEN));
         }

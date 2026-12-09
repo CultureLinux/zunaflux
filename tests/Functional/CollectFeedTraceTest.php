@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Repository\FeedRepository;
+use App\Repository\FeedIncidentRepository;
+use App\Tests\Support\BoundRepositories;
 use App\Application\Feed\CollectFeed;
 use App\Application\Notification\NotificationOutbox;
 use App\Application\Notification\RelayNotificationOutbox;
@@ -118,7 +121,7 @@ final class CollectFeedTraceTest extends KernelTestCase
                     return new FetchedFeed(304, null, null, null, $url);
                 }
             };
-            $handler = new CollectFeedHandler($em, new CollectFeed($em, $fetcher, new FeedParser(), new NotificationOutbox($db)), new RelayNotificationOutbox($db, new MessageBus(), $logger), $logger);
+            $handler = new CollectFeedHandler($em, new CollectFeed($em, $fetcher, new FeedParser(), new NotificationOutbox($db)), new RelayNotificationOutbox($db, new MessageBus(), $logger), $logger, new \App\Application\Notification\IncidentMessage(), BoundRepositories::create(FeedRepository::class, $em), BoundRepositories::create(FeedIncidentRepository::class, $em));
             $queryLogger->selects = 0;
             $handler(new CollectFeedMessage((string) $feedId));
 

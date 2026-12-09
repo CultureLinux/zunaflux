@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Controller;
 
-use App\Entity\MastodonAccount;
 use App\Entity\User;
-use App\Entity\UserPreference;
+use App\Repository\MastodonAccountRepository;
+use App\Repository\PushExpiredNoticeRepository;
+use App\Repository\PushSubscriptionRepository;
+use App\Repository\UserPreferenceRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -15,6 +17,14 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class PreferenceController extends AbstractController
 {
+    public function __construct(
+        private readonly UserPreferenceRepository $preferences,
+        private readonly MastodonAccountRepository $mastodonAccounts,
+        private readonly PushSubscriptionRepository $pushSubscriptions,
+        private readonly PushExpiredNoticeRepository $pushNotices,
+    ) {
+    }
+
     #[Route('/preferences', name: 'app_preferences', methods: ['GET', 'POST'])]
     public function index(Request $request, EntityManagerInterface $em, string $pushPublicFile): Response
     {
@@ -22,11 +32,7 @@ final class PreferenceController extends AbstractController
         if (!$user instanceof User) {
             throw $this->createAccessDeniedException();
         }
-        $preference = $em->getRepository(UserPreference::class)->findOneBy(['user' => $user]);
-        if (!$preference instanceof UserPreference) {
-            $preference = new UserPreference($user);
-            $em->persist($preference);
-        }
+        $preference = $this->preferences->forUser($user);
         if ($request->isMethod('POST')) {
             if (!$this->isCsrfTokenValid('preferences', $request->request->getString('_token'))) {
                 throw $this->createAccessDeniedException();
@@ -51,13 +57,13 @@ final class PreferenceController extends AbstractController
             return $this->redirectToRoute('app_preferences');
         }
 
-        return$this->render(
+        return $this->render(
             'preference/index.html.twig',
             [
                 'preference' => $preference,
-                'mastodon_account' => $em->getRepository(MastodonAccount::class)->findOneBy(['user' => $user]),
-                'push_devices' => $em->getRepository(\App\Entity\PushSubscription::class)->findBy(['user' => $user]),
-                'push_notices' => $em->getRepository(\App\Entity\PushExpiredNotice::class)->findBy(['user' => $user], ['expiredAt' => 'DESC']),
+                'mastodon_account' => $this->mastodonAccounts->findOneBy(['user' => $user]),
+                'push_devices' => $this->pushSubscriptions->findBy(['user' => $user]),
+                'push_notices' => $this->pushNotices->findBy(['user' => $user], ['expiredAt' => 'DESC']),
                 'push_public_key' => is_file($pushPublicFile) && is_readable($pushPublicFile) ? trim((string) file_get_contents($pushPublicFile)) : '',
             ],
         );

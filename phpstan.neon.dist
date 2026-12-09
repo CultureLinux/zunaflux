@@ -1,15 +1,13 @@
+includes:
+    - vendor/phpstan/phpstan-symfony/extension.neon
+    - vendor/phpstan/phpstan-doctrine/extension.neon
+
 parameters:
-    level: 6
+    level: 8
     paths:
         - src
     tmpDir: var/phpstan
-    ignoreErrors:
-        # Doctrine hydrates and persists mapped properties by reflection: PHPStan cannot see
-        # that they are read, and mapped columns are often only consumed through SQL.
-        # phpstan-doctrine would model this; until it is adopted, scope the exemption to entities.
-        -
-            identifiers:
-                - property.onlyWritten
-                - property.unused
-                - property.unusedType
-            path: src/Entity/*
+    symfony:
+        containerXmlPath: var/cache/test/App_KernelTestDebugContainer.xml
+    doctrine:
+        objectManagerLoader: tests/phpstan-object-manager.php

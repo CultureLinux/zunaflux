@@ -9,6 +9,7 @@ use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'feed_incident_occurrence')]
+#[ORM\Index(name: 'idx_feed_incident_occurrence_incident', columns: ['incident_id'])]
 final class FeedIncidentOccurrence
 {
     #[ORM\Id]

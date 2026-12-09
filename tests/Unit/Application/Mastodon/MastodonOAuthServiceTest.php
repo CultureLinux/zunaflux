@@ -11,6 +11,7 @@ use App\Application\Mastodon\MastodonOAuthService;
 use App\Entity\MastodonAccount;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
+use App\Repository\MastodonAccountRepository;
 use PHPUnit\Framework\TestCase;
 
 final class MastodonOAuthServiceTest extends TestCase
@@ -20,7 +21,7 @@ final class MastodonOAuthServiceTest extends TestCase
         $client = new RecordingMastodonHttpClient(['url' => 'https://mastodon.example/@alice/123']);
         $cipher = new AccessTokenCipher(base64_encode(str_repeat('a', SODIUM_CRYPTO_SECRETBOX_KEYBYTES)));
         $account = new MastodonAccount(new User('alice@example.test'), 'https://mastodon.example', '1', 'alice', 'Alice', null, $cipher->encrypt('plain-access-token'));
-        $service = new MastodonOAuthService($client, $cipher, $this->createMock(EntityManagerInterface::class), 'https://zunaflux.example');
+        $service = new MastodonOAuthService($client, $cipher, $this->createMock(EntityManagerInterface::class), 'https://zunaflux.example', $this->createStub(MastodonAccountRepository::class));
 
         self::assertSame('https://mastodon.example/@alice/123', $service->publish($account, 'A useful article https://example.test/article', 'unlisted'));
         self::assertSame('POST', $client->method);
@@ -34,7 +35,7 @@ final class MastodonOAuthServiceTest extends TestCase
         $client = new RecordingMastodonHttpClient(['url' => 'https://mastodon.example/@alice/123']);
         $cipher = new AccessTokenCipher(base64_encode(str_repeat('a', SODIUM_CRYPTO_SECRETBOX_KEYBYTES)));
         $account = new MastodonAccount(new User('alice@example.test'), 'https://mastodon.example', '1', 'alice', 'Alice', null, $cipher->encrypt('plain-access-token'));
-        $service = new MastodonOAuthService($client, $cipher, $this->createMock(EntityManagerInterface::class), 'https://zunaflux.example');
+        $service = new MastodonOAuthService($client, $cipher, $this->createMock(EntityManagerInterface::class), 'https://zunaflux.example', $this->createStub(MastodonAccountRepository::class));
 
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Un message direct doit mentionner au moins un destinataire.');

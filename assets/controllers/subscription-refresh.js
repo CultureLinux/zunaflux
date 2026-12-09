@@ -1,3 +1,5 @@
+import { fetchJson } from '../reading/api.js';
+
 document.querySelectorAll('[data-subscription-refresh-form], [data-category-refresh-form], [data-all-subscriptions-refresh-form]').forEach(form => {
     const dialog = document.getElementById(form.dataset.subscriptionRefreshDialog);
     if (!(dialog instanceof HTMLDialogElement)) return;
@@ -10,14 +12,10 @@ document.querySelectorAll('[data-subscription-refresh-form], [data-category-refr
         log.textContent = dialog.dataset.queued;
         try {
             const csrfToken = form.querySelector('input[name="_token"]')?.value;
-            const response = await fetch(form.action, { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken }, body: new FormData(form, event.submitter) });
-            if (!response.ok) throw new Error();
-            const { runId } = await response.json();
+            const { runId } = await fetchJson(form.action, { method: 'POST', headers: { 'X-CSRF-Token': csrfToken }, body: new FormData(form, event.submitter) });
             const poll = async () => {
                 if (dialog.open === false) return;
-                const status = await fetch(form.dataset.statusUrl.replace('__run_id__', runId));
-                if (!status.ok) throw new Error();
-                const result = await status.json();
+                const result = await fetchJson(form.dataset.statusUrl.replace('__run_id__', runId));
                 const labels = {
                     pending: ['◌', dialog.dataset.pending, 'text-muted'],
                     running: ['↻', dialog.dataset.running, 'text-accent'],

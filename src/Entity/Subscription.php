@@ -9,6 +9,9 @@ use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'subscription')]
+#[ORM\Index(name: 'idx_subscription_feed', columns: ['feed_id'])]
+#[ORM\Index(name: 'fk_subscription_category', columns: ['category_id'])]
+#[ORM\Index(name: 'idx_subscription_user_category', columns: ['user_id', 'category_id'])]
 #[ORM\UniqueConstraint(name: 'uniq_subscription_user_feed', columns: ['user_id', 'feed_id'])]
 final class Subscription
 {

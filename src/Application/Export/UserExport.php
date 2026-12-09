@@ -14,23 +14,36 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Entity\UserPreference;
 use App\Infrastructure\Export\StreamingZipArchive;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Repository\ArticleStateRepository;
+use App\Repository\CategoryRepository;
+use App\Repository\ReadingDailyStatRepository;
+use App\Repository\SavedFilterRepository;
+use App\Repository\SubscriptionRepository;
+use App\Repository\UserPreferenceRepository;
 
 final readonly class UserExport
 {
-    public function __construct(private EntityManagerInterface $entityManager, private StreamingZipArchive $archive, private Clock $clock = new SystemClock())
-    {
+    public function __construct(
+        private StreamingZipArchive $archive,
+        private readonly UserPreferenceRepository $preferences,
+        private readonly CategoryRepository $categories,
+        private readonly SubscriptionRepository $subscriptions,
+        private readonly SavedFilterRepository $savedFilters,
+        private readonly ArticleStateRepository $articleStates,
+        private readonly ReadingDailyStatRepository $dailyStats,
+        private Clock $clock = new SystemClock(),
+    ) {
     }
 
     /** @return array{filename: string, contents: string} */
     public function create(User $user): array
     {
-        $preference = $this->entityManager->getRepository(UserPreference::class)->findOneBy(['user' => $user]);
-        $categories = $this->entityManager->getRepository(Category::class)->findBy(['user' => $user], ['name' => 'ASC']);
-        $subscriptions = $this->entityManager->getRepository(Subscription::class)->findBy(['user' => $user]);
-        $filters = $this->entityManager->getRepository(SavedFilter::class)->findBy(['user' => $user]);
-        $states = $this->entityManager->getRepository(ArticleState::class)->findBy(['user' => $user]);
-        $stats = $this->entityManager->getRepository(ReadingDailyStat::class)->findBy(['user' => $user]);
+        $preference = $this->preferences->findOneBy(['user' => $user]);
+        $categories = $this->categories->findBy(['user' => $user], ['name' => 'ASC']);
+        $subscriptions = $this->subscriptions->findBy(['user' => $user]);
+        $filters = $this->savedFilters->findBy(['user' => $user]);
+        $states = $this->articleStates->findBy(['user' => $user]);
+        $stats = $this->dailyStats->findBy(['user' => $user]);
         $entries = [
             'manifest.json' => $this->json(['formatVersion' => 1, 'exportedAt' => $this->clock->now()->format(DATE_ATOM), 'application' => 'Zunaflux']),
             'profile.json' => $this->json(['email' => $user->getUserIdentifier()]),
@@ -96,7 +109,7 @@ final readonly class UserExport
     {
         $outlines = '';
         $categories = [];
-        foreach ($this->entityManager->getRepository(Subscription::class)->findBy(['user' => $user]) as $subscription) {
+        foreach ($this->subscriptions->findBy(['user' => $user]) as $subscription) {
             $outline = sprintf(
                 '<outline type="rss" text="%s" xmlUrl="%s" />',
                 htmlspecialchars($subscription->getDisplayTitle(), \ENT_XML1 | \ENT_QUOTES, 'UTF-8'),

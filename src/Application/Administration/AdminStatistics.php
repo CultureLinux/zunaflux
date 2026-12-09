@@ -109,21 +109,21 @@ final readonly class AdminStatistics
         return $counts;
     }
 
-    /** @return list<array{day: string, total: int|string}> */
+    /** @return list<array{day: string, total: int}> */
     private function dailyRows(string $table, string $column, ?User $user, string $accountJoin, string $from, string $to): array
     {
-        if (null === $user) {
-            return $this->connection->fetchAllAssociative(
+        $rows = null === $user
+            ? $this->connection->fetchAllAssociative(
                 "SELECT DATE(t.{$column}) AS day, COUNT(*) AS total FROM {$table} t WHERE t.{$column} >= ? AND t.{$column} < ? GROUP BY DATE(t.{$column})",
                 [$from, $to],
+            )
+            : $this->connection->fetchAllAssociative(
+                "SELECT DATE(t.{$column}) AS day, COUNT(*) AS total FROM {$table} t{$accountJoin} t.{$column} >= ? AND t.{$column} < ? GROUP BY DATE(t.{$column})",
+                [$user->getId()->toBinary(), $from, $to],
+                [ParameterType::BINARY],
             );
-        }
 
-        return $this->connection->fetchAllAssociative(
-            "SELECT DATE(t.{$column}) AS day, COUNT(*) AS total FROM {$table} t{$accountJoin} t.{$column} >= ? AND t.{$column} < ? GROUP BY DATE(t.{$column})",
-            [$user->getId()->toBinary(), $from, $to],
-            [ParameterType::BINARY],
-        );
+        return array_map(static fn (array $row): array => ['day' => (string) $row['day'], 'total' => (int) $row['total']], $rows);
     }
 
     /**

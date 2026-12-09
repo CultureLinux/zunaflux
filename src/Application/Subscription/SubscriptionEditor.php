@@ -7,13 +7,17 @@ namespace App\Application\Subscription;
 use App\Application\Exception\AlreadySubscribed;
 use App\Entity\Category;
 use App\Entity\Subscription;
+use App\Repository\SubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 /** Edits a subscription (address, category, title, enabled flag) in one transaction. */
 final readonly class SubscriptionEditor
 {
-    public function __construct(private EntityManagerInterface $entityManager, private SubscribeToFeed $subscribeToFeed)
-    {
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private SubscribeToFeed $subscribeToFeed,
+        private readonly SubscriptionRepository $subscriptions,
+    ) {
     }
 
     /**
@@ -23,7 +27,7 @@ final readonly class SubscriptionEditor
     {
         $this->entityManager->wrapInTransaction(function () use ($subscription, $feedUrl, $category, $customTitle, $enabled): void {
             $feed = $this->subscribeToFeed->resolveFeed($feedUrl);
-            $existing = $this->entityManager->getRepository(Subscription::class)->findOneBy(['user' => $subscription->getUser(), 'feed' => $feed]);
+            $existing = $this->subscriptions->findOneBy(['user' => $subscription->getUser(), 'feed' => $feed]);
             if ($existing instanceof Subscription && !$existing->getId()->equals($subscription->getId())) {
                 throw new AlreadySubscribed();
             }

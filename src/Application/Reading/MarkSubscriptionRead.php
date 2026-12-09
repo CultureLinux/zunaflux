@@ -8,6 +8,7 @@ use App\Application\Time\Clock;
 use App\Application\Time\SystemClock;
 use App\Entity\Subscription;
 use App\Entity\User;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Types\Types;
@@ -30,12 +31,42 @@ final readonly class MarkSubscriptionRead
     /** @return int number of articles marked as read */
     public function mark(Subscription $subscription): int
     {
-        return$this->markMatching(
+        return $this->markMatching(
             $subscription->getUser(),
             'a.feed_id = :feed',
             ['feed' => $subscription->getFeed()->getId()->toBinary()],
             ['feed' => ParameterType::BINARY],
         );
+    }
+
+    /**
+     * Marks the given articles as read in a handful of statements. Articles the account cannot read
+     * (unknown, or not in an enabled subscription) are ignored.
+     *
+     * @param list<string> $articleIds article UUIDs
+     *
+     * @return int number of distinct articles the account can read among the given ones, already read or not
+     */
+    public function markArticles(User $user, array $articleIds): int
+    {
+        $ids = [];
+        foreach ($articleIds as $id) {
+            if (Uuid::isValid($id)) {
+                $ids[Uuid::fromString($id)->toBinary()] = true;
+            }
+        }
+        $ids = array_keys($ids);
+        if ([] === $ids) {
+            return 0;
+        }
+        $readable = (int) $this->entityManager->getConnection()->fetchOne(
+            'SELECT COUNT(DISTINCT a.id) FROM article a INNER JOIN subscription sub ON sub.feed_id = a.feed_id AND sub.user_id = ? AND sub.enabled = 1 WHERE a.id IN (?)',
+            [$user->getId()->toBinary(), $ids],
+            [ParameterType::BINARY, ArrayParameterType::BINARY],
+        );
+        $this->markMatching($user, 'a.id IN (:ids)', ['ids' => $ids], ['ids' => ArrayParameterType::BINARY]);
+
+        return $readable;
     }
 
     /** Marks every unread article of the user's enabled subscriptions as read. */
@@ -51,8 +82,8 @@ final readonly class MarkSubscriptionRead
     }
 
     /**
-     * @param array<string, mixed>                $params
-     * @param array<string, ParameterType|string> $types
+     * @param array<string, mixed>                                   $params
+     * @param array<string, ArrayParameterType|ParameterType|string> $types
      */
     private function markMatching(User $user, string $where, array $params, array $types): int
     {
@@ -71,11 +102,17 @@ final readonly class MarkSubscriptionRead
             if ([] === $rows) {
                 break;
             }
-            $connection->transactional(function (Connection $connection) use ($userId, $rows): void {
-                $this->markBatch($connection, $userId, $rows);
+            $articles = array_map(static fn (array $row): array => [
+                'id' => (string) $row['id'],
+                'feed_id' => (string) $row['feed_id'],
+                'identity_hash' => (string) $row['identity_hash'],
+                'category' => (string) $row['category'],
+            ], $rows);
+            $connection->transactional(function (Connection $connection) use ($userId, $articles): void {
+                $this->markBatch($connection, $userId, $articles);
             });
             $total += count($rows);
-            $cursor = $rows[array_key_last($rows)]['id'];
+            $cursor = $articles[array_key_last($articles)]['id'];
         } while (self::BATCH_SIZE === count($rows));
 
         return $total;

@@ -6,6 +6,7 @@ namespace App\Controller;
 
 use App\Entity\SavedFilter;
 use App\Entity\User;
+use App\Repository\SavedFilterRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -16,8 +17,10 @@ use Symfony\Component\Uid\Uuid;
 
 final class SavedFilterController extends AbstractController
 {
-    public function __construct(private readonly TranslatorInterface $translator)
-    {
+    public function __construct(
+        private readonly TranslatorInterface $translator,
+        private readonly SavedFilterRepository $savedFilters,
+    ) {
     }
 
     #[Route('/api/saved-filters', methods: ['GET', 'POST'])]
@@ -28,7 +31,7 @@ final class SavedFilterController extends AbstractController
             return$this->json(
                 array_map(
                     fn (SavedFilter $f) => ['id' => (string) $f->getId(), 'name' => $f->getName(), 'filters' => $f->getFilters()],
-                    $em->getRepository(SavedFilter::class)->findBy(['user' => $u], ['name' => 'ASC']),
+                    $this->savedFilters->findBy(['user' => $u], ['name' => 'ASC']),
                 ),
             );
         }
@@ -52,7 +55,7 @@ final class SavedFilterController extends AbstractController
     public function item(string $id, Request $r, EntityManagerInterface $em): JsonResponse
     {
         try {
-            $f = $em->getRepository(SavedFilter::class)->find(Uuid::fromString($id));
+            $f = $this->savedFilters->find(Uuid::fromString($id));
         } catch (\InvalidArgumentException) {
             $f = null;
         }

@@ -171,4 +171,23 @@ final class SafeHttpClientTest extends TestCase
 
         return new SafeHttpClient(new UrlSafetyValidator(), $mock);
     }
+
+    public function testOnlyAChainOfPermanentRedirectsIsReportedAsMoved(): void
+    {
+        $permanent = $this->client([
+            new MockResponse('', ['http_code' => 301, 'response_headers' => ['Location' => '/a']]),
+            new MockResponse('', ['http_code' => 308, 'response_headers' => ['Location' => '/b']]),
+            new MockResponse('final'),
+        ])->request(self::PUBLIC_URL);
+        self::assertTrue($permanent->permanentRedirect);
+
+        $temporary = $this->client([
+            new MockResponse('', ['http_code' => 301, 'response_headers' => ['Location' => '/a']]),
+            new MockResponse('', ['http_code' => 302, 'response_headers' => ['Location' => '/b']]),
+            new MockResponse('final'),
+        ])->request(self::PUBLIC_URL);
+        self::assertFalse($temporary->permanentRedirect);
+
+        self::assertFalse($this->client([new MockResponse('direct')])->request(self::PUBLIC_URL)->permanentRedirect);
+    }
 }

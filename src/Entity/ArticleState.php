@@ -9,6 +9,7 @@ use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'article_state')]
+#[ORM\Index(name: 'fk_article_state_article', columns: ['article_id'])]
 #[ORM\Index(name: 'idx_article_state_user_read', columns: ['user_id', 'is_read'])]
 #[ORM\Index(name: 'idx_article_state_user_favorite_article', columns: ['user_id', 'is_favorite', 'article_id'])]
 #[ORM\Index(name: 'idx_article_state_user_saved_article', columns: ['user_id', 'is_saved', 'article_id'])]

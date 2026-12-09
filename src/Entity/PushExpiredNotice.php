@@ -9,6 +9,7 @@ use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'push_expired_notice')]
+#[ORM\Index(name: 'idx_push_expired_user', columns: ['user_id'])]
 final class PushExpiredNotice
 {
     #[ORM\Id]

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Zunaflux · Hors ligne</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem; font: 1.125rem/1.6 Georgia, serif; background: #F8F8F6; color: #1F2937; }
+        @media (prefers-color-scheme: dark) { body { background: #0F1419; color: #F8FAFC; } }
+        main { max-width: 32rem; }
+        h1 { font-size: 2rem; margin: 0 0 1rem; }
+        a, button { color: inherit; }
+        button { min-height: 2.75rem; padding: 0 1rem; border: 1px solid currentColor; background: transparent; font: inherit; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <main>
+        <h1>Vous êtes hors ligne</h1>
+        <p>Zunaflux a besoin d’une connexion pour afficher vos articles. Vérifiez votre réseau, puis réessayez.</p>
+        <p lang="en">You are offline. Zunaflux needs a connection to show your articles. Check your network and try again.</p>
+        <p><button type="button" onclick="location.reload()">Réessayer / Retry</button></p>
+    </main>
+</body>
+</html>

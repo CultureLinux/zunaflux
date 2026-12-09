@@ -106,4 +106,48 @@ final class MarkSubscriptionReadTest extends KernelTestCase
             }
         }
     }
+
+    public function testMarkArticlesMarksOnlyReadableUnreadArticlesAndCountsTheReadableOnes(): void
+    {
+        self::bootKernel();
+        $em = self::getContainer()->get(EntityManagerInterface::class);
+        $db = $em->getConnection();
+        $db->beginTransaction();
+        try {
+            $suffix = bin2hex(random_bytes(8));
+            $owner = new User('mark-articles-'.$suffix.'@example.test');
+            $feed = new Feed('https://example.test/mark-articles-'.$suffix);
+            $foreignFeed = new Feed('https://example.test/mark-articles-foreign-'.$suffix);
+            $disabledFeed = new Feed('https://example.test/mark-articles-disabled-'.$suffix);
+            $disabled = new Subscription($owner, $disabledFeed);
+            $disabled->disable();
+            $mine = new Article($feed, new ParsedFeedItem('mine', 'Mine', null, null, null, null));
+            $alreadyRead = new Article($feed, new ParsedFeedItem('read', 'Read', null, null, null, null));
+            $foreign = new Article($foreignFeed, new ParsedFeedItem('foreign', 'Foreign', null, null, null, null));
+            $inDisabled = new Article($disabledFeed, new ParsedFeedItem('disabled', 'Disabled', null, null, null, null));
+            foreach ([$owner, $feed, $foreignFeed, $disabledFeed, new Subscription($owner, $feed), $disabled, $mine, $alreadyRead, $foreign, $inDisabled] as $entity) {
+                $em->persist($entity);
+            }
+            $state = new ArticleState($owner, $alreadyRead);
+            $state->markRead(new \DateTimeImmutable('2026-01-01'));
+            $em->persist($state);
+            $em->flush();
+            $service = self::getContainer()->get(MarkSubscriptionRead::class);
+            $ids = array_map(static fn (Article $article): string => (string) $article->getId(), [$mine, $alreadyRead, $foreign, $inDisabled]);
+
+            $readable = $service->markArticles($owner, [...$ids, ...$ids, 'not-a-uuid']);
+
+            self::assertSame(2, $readable, 'duplicates and unreadable ids are not counted');
+            $states = $db->fetchAllKeyValue('SELECT article_id, is_read FROM article_state WHERE user_id = ?', [$owner->getId()->toBinary()]);
+            self::assertSame(1, (int) $states[$mine->getId()->toBinary()]);
+            self::assertArrayNotHasKey($foreign->getId()->toBinary(), $states);
+            self::assertArrayNotHasKey($inDisabled->getId()->toBinary(), $states);
+            self::assertSame(1, (int) $db->fetchOne('SELECT COUNT(*) FROM first_read_event WHERE user_id = ?', [$owner->getId()->toBinary()]), 'only the newly read article counts as a first read');
+            self::assertSame(0, $service->markArticles($owner, []));
+        } finally {
+            while ($db->isTransactionActive()) {
+                $db->rollBack();
+            }
+        }
+    }
 }

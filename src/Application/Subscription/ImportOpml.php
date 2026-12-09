@@ -7,6 +7,8 @@ namespace App\Application\Subscription;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Repository\FeedRepository;
+use App\Repository\SubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class ImportOpml
@@ -16,6 +18,8 @@ final readonly class ImportOpml
         private SubscribeToFeed $subscribeToFeed,
         private CreateCategory $createCategory,
         private EntityManagerInterface $entityManager,
+        private readonly FeedRepository $feeds,
+        private readonly SubscriptionRepository $subscriptions,
     ) {
     }
 
@@ -28,10 +32,10 @@ final readonly class ImportOpml
         foreach ($this->parser->parse($xml) as $entry) {
             try {
                 $feed = new Feed($entry->url);
-                $existingFeed = $this->entityManager->getRepository(Feed::class)->findOneBy([
+                $existingFeed = $this->feeds->findOneBy([
                     'canonicalUrlHash' => $feed->getCanonicalUrlHash(),
                 ]);
-                if ($existingFeed instanceof Feed && $this->entityManager->getRepository(Subscription::class)->findOneBy([
+                if ($existingFeed instanceof Feed && $this->subscriptions->findOneBy([
                     'user' => $user,
                     'feed' => $existingFeed,
                 ]) instanceof Subscription) {

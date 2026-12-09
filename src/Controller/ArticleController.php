@@ -9,13 +9,15 @@ use App\Application\Reading\ArticleStateService;
 use App\Application\Reading\MarkSubscriptionRead;
 use App\Application\Reading\ReadingCounters;
 use App\Application\Reading\FeedHtmlSanitizer;
-use App\Entity\ArticleState;
 use App\Entity\Category;
-use App\Entity\MastodonAccount;
 use App\Entity\Subscription;
-use App\Entity\UserPreference;
 use App\Infrastructure\Reading\FeedImageFetcher;
 use App\Repository\ArticleRepository;
+use App\Repository\ArticleStateRepository;
+use App\Repository\CategoryRepository;
+use App\Repository\MastodonAccountRepository;
+use App\Repository\SubscriptionRepository;
+use App\Repository\UserPreferenceRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -30,24 +32,28 @@ final class ArticleController extends AbstractController
 {
     use ResolvesOwnedEntities;
 
-    public function __construct(private readonly TranslatorInterface $translator)
-    {
+    public function __construct(
+        private readonly TranslatorInterface $translator,
+        private readonly ArticleRepository $articles,
+        private readonly SubscriptionRepository $subscriptions,
+        private readonly CategoryRepository $categories,
+        private readonly UserPreferenceRepository $preferences,
+        private readonly MastodonAccountRepository $mastodonAccounts,
+        private readonly ArticleStateRepository $articleStates,
+    ) {
     }
     private const PAGE_SIZE = 30;
+    private const IMAGE_CACHE_SECONDS = 86400;
 
     #[Route('/articles', name: 'app_articles', methods: ['GET'])]
     public function index(EntityManagerInterface $entityManager, ReadingCounters $counters): Response
     {
         $user = $this->currentUser();
-        $preference = $entityManager->getRepository(UserPreference::class)->findOneBy(['user' => $user]);
-        if (!$preference instanceof UserPreference) {
-            $preference = new UserPreference($user);
-            $entityManager->persist($preference);
-            $entityManager->flush();
-        }
-        $subscriptions = $entityManager->getRepository(Subscription::class)->findBy(['user' => $user, 'enabled' => true]);
+        $preference = $this->preferences->forUser($user);
+        $entityManager->flush();
+        $subscriptions = $this->subscriptions->findWithSources($user, enabledOnly: true);
         $readingCounts = $preference->isSidebarCollapsed() ? $counters->perSubscription($user) : [];
-        $categories = $entityManager->getRepository(Category::class)->findBy(['user' => $user]);
+        $categories = $this->categories->findBy(['user' => $user]);
 
         return $this->render(
             'article/index.html.twig',
@@ -56,21 +62,24 @@ final class ArticleController extends AbstractController
                 'readingSubscriptions' => $subscriptions,
                 'readingCategories' => $categories,
                 'readingCounts' => $readingCounts,
-                'mastodonConnected' => null !== $entityManager->getRepository(MastodonAccount::class)->findOneBy(['user' => $user]),
+                'mastodonConnected' => null !== $this->mastodonAccounts->findOneBy(['user' => $user]),
             ],
         );
     }
 
     #[Route('/subscriptions/{id}/mark-read', name: 'app_subscription_mark_read', methods: ['POST'])]
-    public function markSubscriptionRead(string $id, Request $request, EntityManagerInterface $entityManager, MarkSubscriptionRead $markRead): Response
-    {
+    public function markSubscriptionRead(
+        string $id,
+        Request $request,
+        MarkSubscriptionRead $markRead,
+    ): Response {
         try {
             $uuid = Uuid::fromString($id);
         } catch (\InvalidArgumentException) {
             throw $this->createNotFoundException();
         }
         $user = $this->currentUser();
-        $subscription = $entityManager->getRepository(Subscription::class)->findOneBy(['id' => $uuid, 'user' => $user, 'enabled' => true]);
+        $subscription = $this->subscriptions->findOneBy(['id' => $uuid, 'user' => $user, 'enabled' => true]);
         if (!$subscription instanceof Subscription) {
             throw $this->createNotFoundException();
         }
@@ -83,7 +92,7 @@ final class ArticleController extends AbstractController
     }
 
     #[Route('/articles/mark-all-read', name: 'app_articles_mark_all_read', methods: ['POST'])]
-    public function markAllRead(Request $request, EntityManagerInterface $entityManager, MarkSubscriptionRead $markRead): Response
+    public function markAllRead(Request $request, MarkSubscriptionRead $markRead): Response
     {
         if (!$this->isCsrfTokenValid('mark-all-read', $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
@@ -94,17 +103,17 @@ final class ArticleController extends AbstractController
         $query = [];
         if ('' !== $categoryId) {
             // Scoped to the active category: only its enabled subscriptions, owned by the user.
-            $category = $entityManager->getRepository(Category::class)->findOneBy(['id' => $this->parseUuid($categoryId), 'user' => $user]);
+            $category = $this->categories->findOneBy(['id' => $this->parseUuid($categoryId), 'user' => $user]);
             if (!$category instanceof Category) {
                 throw $this->createNotFoundException();
             }
             $count = 0;
-            foreach ($entityManager->getRepository(Subscription::class)->findBy(['user' => $user, 'category' => $category, 'enabled' => true]) as $subscription) {
+            foreach ($this->subscriptions->findBy(['user' => $user, 'category' => $category, 'enabled' => true]) as $subscription) {
                 $count += $markRead->mark($subscription);
             }
             $query = ['category' => $categoryId, 'filterName' => $category->getName(), 'read' => '0'];
         } elseif ('' !== $subscriptionId) {
-            $subscription = $entityManager->getRepository(Subscription::class)->findOneBy(['id' => $this->parseUuid($subscriptionId), 'user' => $user, 'enabled' => true]);
+            $subscription = $this->subscriptions->findOneBy(['id' => $this->parseUuid($subscriptionId), 'user' => $user, 'enabled' => true]);
             if (!$subscription instanceof Subscription) {
                 throw $this->createNotFoundException();
             }
@@ -128,22 +137,25 @@ final class ArticleController extends AbstractController
     }
 
     #[Route('/categories/{id}/mark-read', name: 'app_category_mark_read', methods: ['POST'])]
-    public function markCategoryRead(string $id, Request $request, EntityManagerInterface $entityManager, MarkSubscriptionRead $markRead): Response
-    {
+    public function markCategoryRead(
+        string $id,
+        Request $request,
+        MarkSubscriptionRead $markRead,
+    ): Response {
         try {
             $uuid = Uuid::fromString($id);
         } catch (\InvalidArgumentException) {
             throw $this->createNotFoundException();
         }
         $user = $this->currentUser();
-        $category = $entityManager->getRepository(Category::class)->findOneBy(['id' => $uuid, 'user' => $user]);
+        $category = $this->categories->findOneBy(['id' => $uuid, 'user' => $user]);
         if (!$category instanceof Category) {
             throw $this->createNotFoundException();
         }
         if (!$this->isCsrfTokenValid('mark-category-read-'.$id, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        $subscriptions = $entityManager->getRepository(Subscription::class)->findBy(['user' => $user, 'category' => $category, 'enabled' => true]);
+        $subscriptions = $this->subscriptions->findBy(['user' => $user, 'category' => $category, 'enabled' => true]);
         foreach ($subscriptions as $subscription) {
             $markRead->mark($subscription);
         }
@@ -168,19 +180,22 @@ final class ArticleController extends AbstractController
 
         return $this->json(['items' => array_map(function (array $item) use ($sanitizer): array {
             $serialized = $this->serializeListItem($item);
-            $serialized['imageUrl'] = [] !== $sanitizer
-                ->imageUrls(($item['content'] ?: $item['summary']) ?: '') ? $this
-                ->generateUrl('app_api_article_image', ['id' => $item['id'], 'index' => 0]) : null;
+            // has_image is null only for articles not backfilled yet: the content is then selected and inspected.
+            $hasImage = $item['hasImage'] ?? [] !== $sanitizer->imageUrls(($item['content'] ?: $item['summary']) ?: '');
+            $serialized['imageUrl'] = $hasImage ? $this->generateUrl('app_api_article_image', ['id' => $item['id'], 'index' => 0]) : null;
 
             return $serialized;
         }, $items), 'nextCursor' => $nextCursor, 'hasMore' => $hasMore]);
     }
 
     #[Route('/api/articles/{id}', name: 'app_api_article_show', methods: ['GET'])]
-    public function show(string $id, Request $request, EntityManagerInterface $entityManager, FeedHtmlSanitizer $sanitizer): JsonResponse
-    {
-        $article = $this->readableArticle($id, $entityManager);
-        $state = $entityManager->getRepository(ArticleState::class)->findOneBy(['user' => $this->currentUser(), 'article' => $article]);
+    public function show(
+        string $id,
+        Request $request,
+        FeedHtmlSanitizer $sanitizer,
+    ): JsonResponse {
+        $article = $this->readableArticle($id, $this->articles);
+        $state = $this->articleStates->findOneBy(['user' => $this->currentUser(), 'article' => $article]);
         $content = $article->getContent();
         $summary = $article->getSummary();
         $imagePath = fn (int $index, bool $fromSummary = false): string => $this->generateUrl(
@@ -208,7 +223,7 @@ final class ArticleController extends AbstractController
         return $this->json(
             [
                 'id' => (string) $article->getId(),
-                'title' => html_entity_decode($article->getTitle(), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                'title' => $this->displayTitle($article->getTitle()),
                 'url' => $article->getUrl(),
                 'summary' => $article->getSummary(),
                 'content' => $article->getContent(),
@@ -229,38 +244,45 @@ final class ArticleController extends AbstractController
         string $id,
         int $index,
         Request $request,
-        EntityManagerInterface $entityManager,
         FeedHtmlSanitizer $sanitizer,
         FeedImageFetcher $fetcher,
     ): Response {
-        $article = $this->readableArticle($id, $entityManager);
+        $article = $this->readableArticle($id, $this->articles);
         $html = $request->query->getBoolean('summary') ? $article->getSummary() : ($article->getContent() ?: $article->getSummary());
         $urls = $sanitizer->imageUrls($html ?: '');
         if (!isset($urls[$index])) {
             throw $this->createNotFoundException();
+        }
+        // The browser keeps the image for a day, keyed on the source URL: a revalidation never reaches the remote site.
+        $response = new Response();
+        $response->setPrivate();
+        $response->setMaxAge(self::IMAGE_CACHE_SECONDS);
+        $response->setEtag(hash('sha256', $urls[$index]));
+        if ($response->isNotModified($request)) {
+            return $response;
         }
         try {
             $image = $fetcher->fetch($urls[$index]);
         } catch (\InvalidArgumentException|\RuntimeException) {
             throw $this->createNotFoundException();
         }
+        $response->setContent($image['body']);
+        $response->headers->add([
+            'Content-Type' => $image['type'],
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
 
-        return new Response(
-            $image['body'],
-            Response::HTTP_OK,
-            [
-                'Content-Type' => $image['type'],
-                'X-Content-Type-Options' => 'nosniff',
-                'Content-Security-Policy' => "default-src 'none'; sandbox",
-                'Cache-Control' => 'private, no-store',
-            ],
-        );
+        return $response;
     }
 
     #[Route('/api/articles/{id}/state', name: 'app_api_article_state', methods: ['PATCH'])]
-    public function updateState(string $id, Request $request, EntityManagerInterface $entityManager, ArticleStateService $articleStateService): JsonResponse
-    {
-        $article = $this->readableArticle($id, $entityManager);
+    public function updateState(
+        string $id,
+        Request $request,
+        ArticleStateService $articleStateService,
+    ): JsonResponse {
+        $article = $this->readableArticle($id, $this->articles);
         if (!$this->isCsrfTokenValid('article-state-'.$article->getId(), $request->headers->get('X-CSRF-Token'))) {
             throw $this->createAccessDeniedException('Jeton CSRF invalide.');
         }
@@ -279,8 +301,11 @@ final class ArticleController extends AbstractController
     }
 
     #[Route('/api/articles/bulk', name: 'app_api_articles_bulk', methods: ['POST'])]
-    public function bulk(Request $request, EntityManagerInterface $entityManager, ArticleStateService $articleStateService): JsonResponse
-    {
+    public function bulk(
+        Request $request,
+        ArticleStateService $articleStateService,
+        MarkSubscriptionRead $markRead,
+    ): JsonResponse {
         if (!$this->isCsrfTokenValid('article-bulk', $request->headers->get('X-CSRF-Token'))) {
             throw $this->createAccessDeniedException();
         }
@@ -300,13 +325,19 @@ final class ArticleController extends AbstractController
         ) {
             return $this->json(['error' => $this->translator->trans('Action invalide.')], 422);
         }
+        if (['isRead' => true] === $changes) {
+            // The common case (mark as read) is set-based: a few statements for up to 100 articles.
+            $readable = $markRead->markArticles($this->currentUser(), array_values(array_unique(array_filter($ids, 'is_string'))));
+
+            return $this->json(['matched' => count($ids), 'changed' => $readable, 'skipped' => count($ids) - $readable]);
+        }
         $changed = 0;
         foreach ($ids as $id) {
             if (!is_string($id)) {
                 continue;
             }
             try {
-                $articleStateService->update($this->currentUser(), $this->readableArticle($id, $entityManager), $changes);
+                $articleStateService->update($this->currentUser(), $this->readableArticle($id, $this->articles), $changes);
                 ++$changed;
             } catch (\DomainException|\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
             }
@@ -399,6 +430,12 @@ final class ArticleController extends AbstractController
         return rtrim(strtr(base64_encode(json_encode(['collectedAt' => $collectedAt, 'id' => $id], \JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
     }
 
+    /** Items without a title are stored with an empty one: the placeholder is translated when shown. */
+    private function displayTitle(string $title): string
+    {
+        return '' === trim($title) ? $this->translator->trans('(sans titre)') : html_entity_decode($title, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
     /**
      * @param array<string, mixed> $item
      *
@@ -408,7 +445,7 @@ final class ArticleController extends AbstractController
     {
         return [
             'id' => (string) $item['id'],
-            'title' => html_entity_decode($item['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            'title' => $this->displayTitle($item['title']),
             'url' => $item['url'],
             'summary' => null === $item['summary'] ? null : html_entity_decode(strip_tags($item['summary']), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'source' => $item['subscriptionTitle'] ?? $item['source'],

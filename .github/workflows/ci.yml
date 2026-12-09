@@ -76,8 +76,15 @@ jobs:
         run: php85 /usr/bin/composer validate --strict
       - name: Audit locked dependencies
         run: php85 /usr/bin/composer audit --locked
+      - name: Lint shell scripts with ShellCheck (informational until the first clean run)
+        # ShellCheck is preinstalled on GitHub runners. Make this step blocking by removing
+        # continue-on-error once the warnings of the existing scripts have been handled.
+        continue-on-error: true
+        run: git ls-files '*.sh' | xargs shellcheck --severity=warning
       - name: Check PHP syntax
         run: find src tests migrations public bin -type f -name '*.php' -print0 | xargs -0 -n1 php85 -l
+      - name: Warm the Symfony container for static analysis
+        run: php85 bin/console cache:warm
       - name: Analyse src with PHPStan
         run: php85 vendor/bin/phpstan analyse --configuration=phpstan.neon.dist --no-progress --memory-limit=1G
       - name: Check code style with PHP-CS-Fixer
@@ -91,6 +98,11 @@ jobs:
           APP_ENV: test
           DATABASE_URL: mysql://zunaflux_test:zunaflux_test@127.0.0.1:3306/zunaflux_test?serverVersion=mariadb-10.11.0&charset=utf8mb4
         run: php85 bin/console doctrine:migrations:migrate --no-interaction
+      - name: Validate the Doctrine mapping against the migrated schema
+        env:
+          APP_ENV: test
+          DATABASE_URL: mysql://zunaflux_test:zunaflux_test@127.0.0.1:3306/zunaflux_test?serverVersion=mariadb-10.11.0&charset=utf8mb4
+        run: php85 bin/console doctrine:schema:validate
       - name: Run PHPUnit
         env:
           APP_ENV: test
