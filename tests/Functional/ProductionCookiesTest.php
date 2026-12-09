@@ -6,6 +6,7 @@ namespace App\Tests\Functional;
 
 use App\Kernel;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Filesystem\Filesystem;
 
 /** Boots the production kernel to read the resolved cookie settings; no request is handled. */
 final class ProductionCookiesTest extends TestCase
@@ -36,6 +37,9 @@ final class ProductionCookiesTest extends TestCase
 
     private function bootProduction(): \Symfony\Component\DependencyInjection\ContainerInterface
     {
+        // The cookie flags are resolved when the container is compiled: a container cached by a previous
+        // test (or a previous run) would hide the environment variable set by this one.
+        (new Filesystem())->remove(dirname(__DIR__, 2).'/var/cache/prod');
         $kernel = new Kernel('prod', false);
         $kernel->boot();
 
