@@ -63,7 +63,7 @@ L'ordre recommandé suit le rapport gain/risque. Les lots 1 à 3 sont courts et 
 | 2 | Rétention et purge des données | Haute | S–M | Oui (index) | Appliqué (2.1–2.6), non validé | [lot-02-retention.md](lot-02-retention.md) |
 | 3 | Exposition HTTP et sessions | Haute | S–M | Non | Appliqué (reste : CSP stricte), non validé | [lot-03-securite-http.md](lot-03-securite-http.md) |
 | 4 | Performances SQL de la lecture | Haute | M–L | Oui (index) | Appliqué (reste : EXPLAIN et index 4.9), non validé | [lot-04-performances-sql.md](lot-04-performances-sql.md) |
-| 5 | Exploitation Docker et observabilité | Haute | M | Non | Partiel (5.1, 5.3, 5.4…), non validé | [lot-05-exploitation.md](lot-05-exploitation.md) |
+| 5 | Exploitation Docker et observabilité | Haute | M | Non | Appliqué (5.2 à 5.12 via lot 11, 5.9 et 5.10 hors Docker), non validé | [lot-05-exploitation.md](lot-05-exploitation.md) |
 | 6 | CI, analyse statique et supply chain | Moyenne | M | Non | Partiel (6.1, 6.2, 6.4, 6.7), non validé | [lot-06-ci-qualite.md](lot-06-ci-qualite.md) |
 | 7 | Accessibilité et i18n | Moyenne | M | Non | Partiel (7.1, 7.4, 7.5, 7.8, 7.11…), non validé | [lot-07-accessibilite-i18n.md](lot-07-accessibilite-i18n.md) |
 | 8 | Robustesse front, PWA et poids des assets | Moyenne | M | Non | Partiel (8.1, 8.2, 8.3, 8.6…), non validé | [lot-08-front-pwa.md](lot-08-front-pwa.md) |
@@ -117,4 +117,4 @@ Les commandes qui **modifient une base ou l'environnement** (migrations, `docker
 
 ## Points écartés (décision du 20 novembre 2026)
 
-Ces points restent ouverts dans les lots 1 à 9 mais sont volontairement hors des lots 10 à 14 : 4.4 (table de compteurs de non-lus, optimisation prématurée), 5.9 (sauvegardes automatisées, dépendantes de l'hébergeur : une commande `mariadb-dump` documentée suffit), 5.10 (durcissement systemd hors Docker), 6.3 (épinglage des actions par SHA et environnement `production` : Dependabot couvre les mises à jour), et, au lot 9, l'horloge dans les entités et les exceptions techniques génériques. Les changements incompatibles des lots 10 et 11 sont annoncés uniquement dans une section « Changements incompatibles » du `README.md`.
+Ces points restent ouverts (5.9 et 5.10 ont été repris le 9 décembre 2026, hors Docker) dans les lots 1 à 9 mais sont volontairement hors des lots 10 à 14 : 4.4 (table de compteurs de non-lus, optimisation prématurée ; la passe unique a été faite au 9 décembre 2026), 6.3 (épinglage des actions par SHA et environnement `production` : Dependabot couvre les mises à jour), et, au lot 9, l'horloge dans les entités et les exceptions techniques génériques. Les changements incompatibles des lots 10 et 11 sont annoncés uniquement dans une section « Changements incompatibles » du `README.md`.
