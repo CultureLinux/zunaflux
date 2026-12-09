@@ -148,4 +148,17 @@ final class FetchersTest extends TestCase
 
         return new SafeHttpClient(new UrlSafetyValidator(static fn (string $host): array => ['93.184.216.34']), $mock);
     }
+
+    public function testTheFeedFetcherReportsPermanentRedirectsTheContentTypeAndAGoneFeed(): void
+    {
+        $moved = (new FeedFetcher($this->http([
+            new MockResponse('', ['http_code' => 301, 'response_headers' => ['Location' => 'https://93.184.216.34/new']]),
+            new MockResponse('<rss/>', ['response_headers' => ['Content-Type' => 'application/rss+xml; charset=iso-8859-1']]),
+        ])))->fetch('http://93.184.216.34/old');
+        self::assertTrue($moved->movedPermanently);
+        self::assertSame('application/rss+xml; charset=iso-8859-1', $moved->contentType);
+
+        $this->expectException(\App\Domain\Feed\FeedGone::class);
+        (new FeedFetcher($this->http([new MockResponse('', ['http_code' => 410])])))->fetch('http://93.184.216.34/rss');
+    }
 }

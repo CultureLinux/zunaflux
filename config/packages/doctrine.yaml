@@ -3,8 +3,13 @@ doctrine:
         url: '%env(resolve:DATABASE_URL)%'
         server_version: '10.11-MariaDB'
         charset: utf8mb4
+        # Tables managed by hand-written migrations and plain SQL, with no entity (see docs/audit/lot-12).
+        schema_filter: '~^(?!(feed_sync_run|feed_sync_run_entry|first_read_event|messenger_worker_heartbeat|notification_outbox|notification_pending)$)~'
     orm:
         naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+        dql:
+            string_functions:
+                MATCH_AGAINST: App\Doctrine\MatchAgainst
         mappings:
             App:
                 type: attribute

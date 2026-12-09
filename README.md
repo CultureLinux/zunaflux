@@ -109,6 +109,16 @@ php85 bin/console messenger:consume async --env=prod
 
 Configurez ce worker comme un service supervisé sur votre serveur. La durée de conservation des articles est réglable avec `ZUNAFLUX_RETENTION_MONTHS` ; sa valeur par défaut est de 12 mois. La purge s’appuie sur la date de collecte et est exécutée par `app:maintenance:purge-articles` (options `--max-seconds` et `--batch-size`) : intégrée à `docker/collect-feeds.sh` sous Docker, à planifier (cron ou timer systemd) hors Docker.
 
+Un flux n’est recollecté qu’après `ZUNAFLUX_COLLECTION_INTERVAL` secondes (900 par défaut, avec une marge de 10 %) : planifier `app:feeds:collect` plus souvent ne multiplie donc pas les requêtes vers les sites. Une redirection permanente (301/308) met à jour l’adresse du flux, sauf si un autre flux la suit déjà ; une réponse « 410 Gone » met le flux en pause avec un incident, jusqu’à ce qu’un test manuel réussisse. La même commande de purge supprime aussi, au-delà de 90 jours, l’historique des synchronisations, des occurrences d’incident et des notifications en attente (jamais les états de lecture ni `first_read_event`).
+
+Après la mise à jour qui ajoute la colonne `article.has_image`, les articles déjà collectés fonctionnent sans changement (la liste inspecte leur contenu tant que la colonne est vide). Pour alléger la liste, renseignez-la une fois par lots, sans limite de durée gênante :
+
+```bash
+php85 bin/console app:maintenance:backfill-article-images --max-seconds=300 --env=prod
+```
+
+La recherche d’articles utilise l’index FULLTEXT d’InnoDB (titre et résumé) : les mots de trois lettres ou plus sont cherchés par préfixe et doivent tous être présents ; les mots plus courts, que l’index ignore, gardent une recherche par sous-chaîne. InnoDB écarte aussi des mots très courants (liste de mots vides) : pour les rendre cherchables, réglez `innodb_ft_enable_stopword=0` (et, si besoin, `innodb_ft_min_token_size=2`) dans la configuration MariaDB, redémarrez le serveur puis reconstruisez l’index avec `OPTIMIZE TABLE article`.
+
 Une [unité systemd](deploy/systemd/zunaflux-messenger.service) est fournie ; adaptez les chemins et l’utilisateur à votre serveur.
 
 ### Partage Mastodon
@@ -184,6 +194,7 @@ Le projet utilise Symfony 8.1, PHP 8.5, Doctrine, Twig, Tailwind CSS et MariaDB 
 ```bash
 php85 bin/console lint:container
 php85 bin/console lint:twig templates/
+php85 bin/console doctrine:schema:validate   # base migrée : le mapping et le schéma doivent coïncider
 php85 vendor/bin/phpunit
 ```
 

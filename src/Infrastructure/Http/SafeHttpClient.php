@@ -44,6 +44,7 @@ final readonly class SafeHttpClient
     {
         $maxRedirects = $options['max_redirects'] ?? 3;
         $current = $url;
+        $permanent = true;
         for ($hop = 0;; ++$hop) {
             $this->assertScheme($current, $options['schemes'] ?? ['http', 'https']);
             $ips = $this->validator->assertAllowed($current);
@@ -63,12 +64,13 @@ final readonly class SafeHttpClient
                 if ($hop >= $maxRedirects) {
                     throw new HttpFetchFailed('Redirect limit exceeded.', HttpFailure::TooManyRedirects);
                 }
+                $permanent = $permanent && in_array($status, [301, 308], true);
                 $current = (new FeedDiscovery())->resolve(trim($location), $current) ?? throw new HttpFetchFailed('Redirect target is not absolute.', HttpFailure::BadRedirect);
 
                 continue;
             }
 
-            return new SafeResponse($status, $headers, $this->readBody($response, $status, $options['max_bytes'] ?? 5_242_880), $current);
+            return new SafeResponse($status, $headers, $this->readBody($response, $status, $options['max_bytes'] ?? 5_242_880), $current, $hop > 0 && $permanent);
         }
     }
 

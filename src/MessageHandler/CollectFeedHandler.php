@@ -10,6 +10,7 @@ use App\Application\Feed\CollectFeed;
 use App\Application\Feed\FeedCollectionInProgress;
 use App\Application\Notification\IncidentMessage;
 use App\Application\Notification\RelayNotificationOutbox;
+use App\Domain\Feed\FeedGone;
 use App\Entity\Feed;
 use App\Entity\FeedIncident;
 use App\Entity\FeedIncidentOccurrence;
@@ -29,7 +30,7 @@ final readonly class CollectFeedHandler
         private CollectFeed $collectFeed,
         private RelayNotificationOutbox $outboxRelay,
         private LoggerInterface $logger,
-        private IncidentMessage $incidentMessage = new IncidentMessage(),
+        private IncidentMessage $incidentMessage,
         private Clock $clock = new SystemClock(),
     ) {
     }
@@ -57,6 +58,10 @@ final readonly class CollectFeedHandler
                 throw $error;
             }
             $feed->recordFailure($error, $this->clock->now());
+            if ($error instanceof FeedGone) {
+                // "410 Gone" is final: stop polling until a manual retry succeeds.
+                $feed->pause();
+            }
             $incident = $this->entityManager->getRepository(FeedIncident::class)->findOneBy(['feed' => $feed]);
             if ($incident instanceof FeedIncident) {
                 $incident->report($error);

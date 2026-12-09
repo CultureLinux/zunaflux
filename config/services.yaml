@@ -5,6 +5,8 @@ parameters:
     app.public_registration: '%env(bool:ZUNAFLUX_PUBLIC_REGISTRATION)%'
     app.media_storage: '%env(resolve:ZUNAFLUX_MEDIA_STORAGE)%'
     app.retention_months_default: 12
+    app.collection_interval_default: 900
+    app.collection_interval: '%env(default:app.collection_interval_default:int:ZUNAFLUX_COLLECTION_INTERVAL)%'
     app.retention_months: '%env(default:app.retention_months_default:int:ZUNAFLUX_RETENTION_MONTHS)%'
     app.push_empty: ''
     app.log_path_default: 'php://stderr'
@@ -26,6 +28,7 @@ services:
         bind:
             $publicRegistration: '%app.public_registration%'
             $retentionMonths: '%app.retention_months%'
+            $collectionInterval: '%app.collection_interval%'
             $pushPublicFile: '%app.push_public_file%'
             $pushPrivateFile: '%app.push_private_file%'
             $pushSubject: '%app.push_subject%'
@@ -37,6 +40,7 @@ services:
         resource: '../src/'
         exclude:
             - '../src/DependencyInjection/'
+            - '../src/Doctrine/'
             - '../src/Entity/'
             - '../src/Kernel.php'
 

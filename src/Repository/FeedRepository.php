@@ -28,7 +28,7 @@ class FeedRepository extends ServiceEntityRepository
         $query = $this->getEntityManager()->createQueryBuilder()
             ->select('f.id')
             ->from(Feed::class, 'f')
-            ->where('f.nextCollectionAt IS NULL OR f.nextCollectionAt <= :now')
+            ->where("f.status = 'active' AND (f.nextCollectionAt IS NULL OR f.nextCollectionAt <= :now)")
             ->andWhere('EXISTS (SELECT 1 FROM '.Subscription::class.' s WHERE s.feed = f AND s.enabled = true)')
             ->setParameter('now', $now, 'datetime_immutable')
             ->getQuery();

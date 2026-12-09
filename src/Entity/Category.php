@@ -9,6 +9,7 @@ use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'category')]
+#[ORM\Index(name: 'idx_category_user_position', columns: ['user_id', 'position'])]
 #[ORM\UniqueConstraint(name: 'uniq_category_user_name', columns: ['user_id', 'name'])]
 final class Category
 {

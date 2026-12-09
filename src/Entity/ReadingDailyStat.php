@@ -23,10 +23,10 @@ final class ReadingDailyStat
     #[ORM\Column(name: 'stat_date', type: 'date_immutable')]
     private \DateTimeImmutable $statDate;
 
-    #[ORM\Column(name: 'category_snapshot', length: 100)]
+    #[ORM\Column(name: 'category_snapshot', length: 100, options: ['default' => ''])]
     private string $categorySnapshot;
 
-    #[ORM\Column(name: 'first_reads')]
+    #[ORM\Column(name: 'first_reads', options: ['unsigned' => true, 'default' => 0])]
     private int $firstReads = 0;
 
     public function __construct(User $user, \DateTimeImmutable $statDate, ?string $categorySnapshot)

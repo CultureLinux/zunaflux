@@ -16,6 +16,7 @@ use App\Entity\Subscription;
 use App\Entity\UserPreference;
 use App\Infrastructure\Reading\FeedImageFetcher;
 use App\Repository\ArticleRepository;
+use App\Repository\SubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
@@ -37,7 +38,7 @@ final class ArticleController extends AbstractController
     private const IMAGE_CACHE_SECONDS = 86400;
 
     #[Route('/articles', name: 'app_articles', methods: ['GET'])]
-    public function index(EntityManagerInterface $entityManager, ReadingCounters $counters): Response
+    public function index(EntityManagerInterface $entityManager, ReadingCounters $counters, SubscriptionRepository $subscriptionRepository): Response
     {
         $user = $this->currentUser();
         $preference = $entityManager->getRepository(UserPreference::class)->findOneBy(['user' => $user]);
@@ -46,7 +47,7 @@ final class ArticleController extends AbstractController
             $entityManager->persist($preference);
             $entityManager->flush();
         }
-        $subscriptions = $entityManager->getRepository(Subscription::class)->findBy(['user' => $user, 'enabled' => true]);
+        $subscriptions = $subscriptionRepository->findWithSources($user, enabledOnly: true);
         $readingCounts = $preference->isSidebarCollapsed() ? $counters->perSubscription($user) : [];
         $categories = $entityManager->getRepository(Category::class)->findBy(['user' => $user]);
 
@@ -169,9 +170,9 @@ final class ArticleController extends AbstractController
 
         return $this->json(['items' => array_map(function (array $item) use ($sanitizer): array {
             $serialized = $this->serializeListItem($item);
-            $serialized['imageUrl'] = [] !== $sanitizer
-                ->imageUrls(($item['content'] ?: $item['summary']) ?: '') ? $this
-                ->generateUrl('app_api_article_image', ['id' => $item['id'], 'index' => 0]) : null;
+            // has_image is null only for articles not backfilled yet: the content is then selected and inspected.
+            $hasImage = $item['hasImage'] ?? [] !== $sanitizer->imageUrls(($item['content'] ?: $item['summary']) ?: '');
+            $serialized['imageUrl'] = $hasImage ? $this->generateUrl('app_api_article_image', ['id' => $item['id'], 'index' => 0]) : null;
 
             return $serialized;
         }, $items), 'nextCursor' => $nextCursor, 'hasMore' => $hasMore]);
@@ -209,7 +210,7 @@ final class ArticleController extends AbstractController
         return $this->json(
             [
                 'id' => (string) $article->getId(),
-                'title' => html_entity_decode($article->getTitle(), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+                'title' => $this->displayTitle($article->getTitle()),
                 'url' => $article->getUrl(),
                 'summary' => $article->getSummary(),
                 'content' => $article->getContent(),
@@ -285,7 +286,7 @@ final class ArticleController extends AbstractController
     }
 
     #[Route('/api/articles/bulk', name: 'app_api_articles_bulk', methods: ['POST'])]
-    public function bulk(Request $request, EntityManagerInterface $entityManager, ArticleStateService $articleStateService): JsonResponse
+    public function bulk(Request $request, EntityManagerInterface $entityManager, ArticleStateService $articleStateService, MarkSubscriptionRead $markRead): JsonResponse
     {
         if (!$this->isCsrfTokenValid('article-bulk', $request->headers->get('X-CSRF-Token'))) {
             throw $this->createAccessDeniedException();
@@ -305,6 +306,12 @@ final class ArticleController extends AbstractController
             || array_filter($changes, static fn (mixed $value): bool => !is_bool($value)) !== []
         ) {
             return $this->json(['error' => $this->translator->trans('Action invalide.')], 422);
+        }
+        if (['isRead' => true] === $changes) {
+            // The common case (mark as read) is set-based: a few statements for up to 100 articles.
+            $readable = $markRead->markArticles($this->currentUser(), array_values(array_unique(array_filter($ids, 'is_string'))));
+
+            return $this->json(['matched' => count($ids), 'changed' => $readable, 'skipped' => count($ids) - $readable]);
         }
         $changed = 0;
         foreach ($ids as $id) {
@@ -405,6 +412,12 @@ final class ArticleController extends AbstractController
         return rtrim(strtr(base64_encode(json_encode(['collectedAt' => $collectedAt, 'id' => $id], \JSON_THROW_ON_ERROR)), '+/', '-_'), '=');
     }
 
+    /** Items without a title are stored with an empty one: the placeholder is translated when shown. */
+    private function displayTitle(string $title): string
+    {
+        return '' === trim($title) ? $this->translator->trans('(sans titre)') : html_entity_decode($title, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    }
+
     /**
      * @param array<string, mixed> $item
      *
@@ -414,7 +427,7 @@ final class ArticleController extends AbstractController
     {
         return [
             'id' => (string) $item['id'],
-            'title' => html_entity_decode($item['title'], ENT_QUOTES | ENT_HTML5, 'UTF-8'),
+            'title' => $this->displayTitle($item['title']),
             'url' => $item['url'],
             'summary' => null === $item['summary'] ? null : html_entity_decode(strip_tags($item['summary']), ENT_QUOTES | ENT_HTML5, 'UTF-8'),
             'source' => $item['subscriptionTitle'] ?? $item['source'],

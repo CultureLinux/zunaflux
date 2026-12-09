@@ -6,8 +6,11 @@ namespace App\Infrastructure\Http;
 
 final readonly class SafeResponse
 {
-    /** @param array<string, string> $headers lower-cased header names, first value only */
-    public function __construct(public int $status, public array $headers, public string $body, public string $url)
+    /**
+     * @param array<string, string> $headers           lower-cased header names, first value only
+     * @param bool                  $permanentRedirect true when $url was reached through 301/308 redirects only
+     */
+    public function __construct(public int $status, public array $headers, public string $body, public string $url, public bool $permanentRedirect = false)
     {
     }
 

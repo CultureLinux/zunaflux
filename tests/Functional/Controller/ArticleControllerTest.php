@@ -484,4 +484,84 @@ final class ArticleControllerTest extends WebTestCase
             $entityManager->getConnection()->executeStatement('DELETE FROM app_user WHERE id = ?', [$user->getId()->toBinary()]);
         }
     }
+
+    /** Words of 3+ letters go through the FULLTEXT index as prefixes; shorter ones and wildcards are handled in SQL LIKE. */
+    public function testSearchMatchesWordPrefixesShortWordsAndTreatsWildcardsAsPlainText(): void
+    {
+        $client = static::createClient();
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $user = new User('search-words-'.bin2hex(random_bytes(8)).'@example.test');
+        $feed = new Feed('https://search-words.test/'.bin2hex(random_bytes(8)).'/feed.xml');
+        $feed->refreshMetadata('Fil neutre', null);
+        $articles = [
+            'kube' => new Article($feed, new ParsedFeedItem('kube', 'Observabilité Kubernetes', null, 'Métriques et traces.', null, null)),
+            'short' => new Article($feed, new ParsedFeedItem('short', 'Cap sur xq9', null, 'Un résumé sans rapport.', null, null)),
+            'rate' => new Article($feed, new ParsedFeedItem('rate', 'Réduction de 100% garantie', null, 'Offre limitée.', null, null)),
+        ];
+        $subscription = new Subscription($user, $feed);
+        foreach ([$user, $feed, $subscription, ...array_values($articles)] as $entity) {
+            $entityManager->persist($entity);
+        }
+        $entityManager->flush();
+
+        $titles = static function (string $query) use ($client): array {
+            $client->request('GET', '/api/articles?q='.urlencode($query));
+            self::assertResponseIsSuccessful();
+
+            return array_column(json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['items'], 'title');
+        };
+        try {
+            $client->loginUser($user);
+            self::assertSame(['Observabilité Kubernetes'], $titles('kube'), 'a prefix of a word matches');
+            self::assertSame(['Observabilité Kubernetes'], $titles('metriques kubernetes'), 'words need not be adjacent, nor in the same column');
+            self::assertSame([], $titles('kubernetes inexistant'), 'every word is required');
+            self::assertSame(['Cap sur xq9'], $titles('xq'), 'a word shorter than 3 letters falls back to LIKE');
+            self::assertSame(['Réduction de 100% garantie'], $titles('100%'));
+            self::assertSame([], $titles('%'), 'a wildcard is plain text, not "match everything"');
+            self::assertSame([], $titles('_'), 'an underscore is plain text too');
+        } finally {
+            $connection = $entityManager->getConnection();
+            $connection->executeStatement('DELETE FROM article WHERE feed_id = ?', [$feed->getId()->toBinary()]);
+            $connection->executeStatement('DELETE FROM subscription WHERE id = ?', [$subscription->getId()->toBinary()]);
+            $connection->executeStatement('DELETE FROM feed WHERE id = ?', [$feed->getId()->toBinary()]);
+            $connection->executeStatement('DELETE FROM app_user WHERE id = ?', [$user->getId()->toBinary()]);
+        }
+    }
+
+    public function testBulkMarkAsReadIsSetBasedAndKeepsTheSkippedContract(): void
+    {
+        $client = static::createClient();
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $user = new User('bulk-read-'.bin2hex(random_bytes(8)).'@example.test');
+        $feed = new Feed('https://bulk-read.test/'.bin2hex(random_bytes(8)).'/feed.xml');
+        $foreignFeed = new Feed('https://bulk-read-foreign.test/'.bin2hex(random_bytes(8)).'/feed.xml');
+        $mine = new Article($feed, new ParsedFeedItem('mine', 'Mine', null, null, null, null));
+        $foreign = new Article($foreignFeed, new ParsedFeedItem('foreign', 'Foreign', null, null, null, null));
+        $subscription = new Subscription($user, $feed);
+        foreach ([$user, $feed, $foreignFeed, $subscription, $mine, $foreign] as $entity) {
+            $entityManager->persist($entity);
+        }
+        $entityManager->flush();
+        try {
+            $client->loginUser($user);
+            $token = (string) $client->request('GET', '/articles')->filter('[data-article-actions]')->attr('data-csrf-token');
+            $post = static function (array $ids) use ($client, $token): array {
+                $client->request('POST', '/api/articles/bulk', server: ['HTTP_X_CSRF_TOKEN' => $token, 'CONTENT_TYPE' => 'application/json'], content: json_encode(['ids' => $ids, 'isRead' => true], JSON_THROW_ON_ERROR));
+                self::assertResponseIsSuccessful();
+
+                return json_decode($client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+            };
+
+            self::assertSame(['matched' => 1, 'changed' => 1, 'skipped' => 0], $post([(string) $mine->getId()]));
+            self::assertSame(['matched' => 1, 'changed' => 1, 'skipped' => 0], $post([(string) $mine->getId()]), 'an already read article is not an error');
+            self::assertSame(['matched' => 2, 'changed' => 1, 'skipped' => 1], $post([(string) $mine->getId(), (string) $foreign->getId()]), 'another account\'s article is skipped');
+            self::assertSame(1, (int) $entityManager->getConnection()->fetchOne('SELECT is_read FROM article_state WHERE user_id = ? AND article_id = ?', [$user->getId()->toBinary(), $mine->getId()->toBinary()]));
+        } finally {
+            $connection = $entityManager->getConnection();
+            $connection->executeStatement('DELETE FROM article WHERE feed_id IN (?, ?)', [$feed->getId()->toBinary(), $foreignFeed->getId()->toBinary()]);
+            $connection->executeStatement('DELETE FROM subscription WHERE id = ?', [$subscription->getId()->toBinary()]);
+            $connection->executeStatement('DELETE FROM feed WHERE id IN (?, ?)', [$feed->getId()->toBinary(), $foreignFeed->getId()->toBinary()]);
+            $connection->executeStatement('DELETE FROM app_user WHERE id = ?', [$user->getId()->toBinary()]);
+        }
+    }
 }

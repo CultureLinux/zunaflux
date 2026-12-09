@@ -39,9 +39,13 @@ final class Article
     private ?\DateTimeImmutable $publishedAt;
     #[ORM\Column(name: 'collected_at')]
     private \DateTimeImmutable $collectedAt;
+    /** Whether the displayed body carries a usable image; null until computed (articles collected before the column existed). */
+    #[ORM\Column(name: 'has_image', nullable: true)]
+    private ?bool $hasImage;
 
-    public function __construct(Feed $feed, ParsedFeedItem $item)
+    public function __construct(Feed $feed, ParsedFeedItem $item, ?bool $hasImage = null)
     {
+        $this->hasImage = $hasImage;
         $this->id = Uuid::v7();
         $this->feed = $feed;
         $this->identity = mb_substr($item->identity, 0, 2048);
@@ -92,6 +96,11 @@ final class Article
     public function getCollectedAt(): \DateTimeImmutable
     {
         return $this->collectedAt;
+    }
+
+    public function hasImage(): ?bool
+    {
+        return $this->hasImage;
     }
 
     public function getIdentityHash(): string

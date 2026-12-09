@@ -107,7 +107,7 @@ try {
         }
     };
     $collect = new CollectFeed($em, $fetcher, new FeedParser(), new NotificationOutbox($db));
-    $handler = new CollectFeedHandler($em, $collect, new RelayNotificationOutbox($db, new MessageBus(), $logger), $logger);
+    $handler = new CollectFeedHandler($em, $collect, new RelayNotificationOutbox($db, new MessageBus(), $logger), $logger, new App\Application\Notification\IncidentMessage());
     $report = [
         'format' => 1,
         'revision' => 'Record git rev-parse HEAD and working-tree state alongside this report.',

@@ -119,7 +119,7 @@ final class SubscriptionController extends AbstractController
             [
                 'latestPublications' => $latestPublications,
                 'articleCounts' => $articleCounts,
-                'subscriptions' => $entityManager->getRepository(Subscription::class)->findBy(['user' => $user], ['createdAt' => 'DESC']),
+                'subscriptions' => $subscriptions->findWithSources($user, createdAt: 'DESC'),
                 'categories' => $entityManager->getRepository(Category::class)->findBy(['user' => $user], ['position' => 'ASC', 'name' => 'ASC']),
             ],
         );

@@ -21,7 +21,7 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
     private Uuid $id;
     #[ORM\Column(name: 'email_normalized', length: 254)]
     private string $emailNormalized;
-    #[ORM\Column(name: 'password_hash')]
+    #[ORM\Column(name: 'password_hash', type: 'text')]
     private string $passwordHash = '';
     /** @var list<string> */
     #[ORM\Column(type: 'json')]

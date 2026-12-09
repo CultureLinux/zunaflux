@@ -117,4 +117,45 @@ final class FeedParserTest extends TestCase
         $this->expectException(\InvalidArgumentException::class);
         (new FeedParser())->parse($utf16);
     }
+
+    public function testAnItemWithoutATitleKeepsAnEmptyTitleAndAnIdentityStableWithPreviousVersions(): void
+    {
+        $feed = (new FeedParser())->parse('<rss version="2.0"><channel><title>T</title><item><pubDate>Wed, 02 Oct 2002 08:00:00 GMT</pubDate></item></channel></rss>');
+
+        self::assertSame('', $feed->items[0]->title);
+        // Items without id, link or title were identified from the former French placeholder: it must not change.
+        self::assertSame(hash('sha256', '(sans titre)Wed, 02 Oct 2002 08:00:00 GMT'), $feed->items[0]->identity);
+    }
+
+    public function testTheHttpCharsetDecodesADocumentThatDeclaresNoEncoding(): void
+    {
+        $xml = mb_convert_encoding('<?xml version="1.0"?><rss version="2.0"><channel><title>Café</title><item><title>Été</title><link>https://example.test/a</link></item></channel></rss>', 'ISO-8859-1', 'UTF-8');
+
+        $feed = (new FeedParser())->parse($xml, 'application/rss+xml; charset=ISO-8859-1');
+
+        self::assertSame('Café', $feed->title);
+        self::assertSame('Été', $feed->items[0]->title);
+    }
+
+    public function testTheXmlDeclarationWinsOverTheHttpCharset(): void
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Café</title></channel></rss>';
+
+        self::assertSame('Café', (new FeedParser())->parse($xml, 'text/xml; charset=ISO-8859-1')->title);
+    }
+
+    public function testAnUnknownHttpCharsetIsIgnored(): void
+    {
+        $feed = (new FeedParser())->parse('<rss version="2.0"><channel><title>Plain</title></channel></rss>', 'text/xml; charset=not-a-charset');
+
+        self::assertSame('Plain', $feed->title);
+    }
+
+    public function testRdfItemsKeepTheirOwnTitle(): void
+    {
+        $feed = (new FeedParser())->parse('<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns="http://purl.org/rss/1.0/"><channel><title>Chan</title></channel><item><title>Item title</title><link>https://example.test/i</link></item></rdf:RDF>');
+
+        self::assertSame('Chan', $feed->title);
+        self::assertSame('Item title', $feed->items[0]->title);
+    }
 }

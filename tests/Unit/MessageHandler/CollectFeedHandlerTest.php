@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\MessageHandler;
 
 use App\Application\Feed\CollectFeed;
+use App\Application\Notification\IncidentMessage;
 use App\Application\Notification\NotificationOutbox;
 use App\Application\Notification\RelayNotificationOutbox;
 use App\Domain\Feed\FeedFetcherInterface;
@@ -51,6 +52,26 @@ final class CollectFeedHandlerTest extends TestCase
         // First failure: one hour of backoff, not the 24 h cap reached by six redeliveries.
         self::assertFalse($feed->isCollectionDue(new \DateTimeImmutable('+30 minutes')));
         self::assertTrue($feed->isCollectionDue(new \DateTimeImmutable('+61 minutes')));
+    }
+
+    public function testAGoneFeedIsPausedWithAnIncidentUntilAManualRetrySucceeds(): void
+    {
+        $feed = new Feed('https://example.test/gone');
+        $fetcher = new class () implements FeedFetcherInterface {
+            public function fetch(string $url, ?string $etag = null, ?string $lastModified = null): FetchedFeed
+            {
+                throw new \App\Domain\Feed\FeedGone();
+            }
+        };
+        $persisted = [];
+        $flushes = 0;
+        $handler = $this->handler($feed, $fetcher, lockAcquired: true, persisted: $persisted, flushes: $flushes);
+
+        $handler(new CollectFeedMessage((string) $feed->getId()));
+
+        self::assertTrue($feed->isPaused());
+        self::assertFalse($feed->isCollectionDue(new \DateTimeImmutable('+365 days')));
+        self::assertCount(1, array_filter($persisted, static fn (object $entity): bool => $entity instanceof FeedIncident));
     }
 
     public function testAFeedAlreadyBeingCollectedIsSkippedWithoutRecordingAFailure(): void
@@ -107,6 +128,7 @@ final class CollectFeedHandlerTest extends TestCase
             new CollectFeed($entityManager, $fetcher, new FeedParser(), new NotificationOutbox($connection)),
             new RelayNotificationOutbox($connection, new MessageBus(), new NullLogger()),
             new NullLogger(),
+            new IncidentMessage(),
         );
     }
 }

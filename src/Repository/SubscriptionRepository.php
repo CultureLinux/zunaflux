@@ -20,6 +20,32 @@ class SubscriptionRepository extends ServiceEntityRepository
     }
 
     /**
+     * An account's subscriptions with their feed and category loaded by the same query
+     * (templates read both for every row: lazy loading would cost two queries per subscription).
+     *
+     * @param 'ASC'|'DESC'|null $createdAt sort direction on the creation date, unordered when null
+     *
+     * @return list<Subscription>
+     */
+    public function findWithSources(User $user, bool $enabledOnly = false, ?string $createdAt = null): array
+    {
+        $query = $this->createQueryBuilder('s')
+            ->addSelect('f', 'c')
+            ->innerJoin('s.feed', 'f')
+            ->leftJoin('s.category', 'c')
+            ->where('s.user = :user')
+            ->setParameter('user', $user->getId(), 'uuid');
+        if ($enabledOnly) {
+            $query->andWhere('s.enabled = true');
+        }
+        if (null !== $createdAt) {
+            $query->orderBy('s.createdAt', 'ASC' === $createdAt ? 'ASC' : 'DESC');
+        }
+
+        return array_values($query->getQuery()->getResult());
+    }
+
+    /**
      * Article count and latest publication date of each subscription of an account.
      *
      * @return array<string, array{latestPublication: mixed, articleCount: int}> keyed by subscription id (RFC 4122)

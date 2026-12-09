@@ -91,6 +91,11 @@ jobs:
           APP_ENV: test
           DATABASE_URL: mysql://zunaflux_test:zunaflux_test@127.0.0.1:3306/zunaflux_test?serverVersion=mariadb-10.11.0&charset=utf8mb4
         run: php85 bin/console doctrine:migrations:migrate --no-interaction
+      - name: Validate the Doctrine mapping against the migrated schema
+        env:
+          APP_ENV: test
+          DATABASE_URL: mysql://zunaflux_test:zunaflux_test@127.0.0.1:3306/zunaflux_test?serverVersion=mariadb-10.11.0&charset=utf8mb4
+        run: php85 bin/console doctrine:schema:validate
       - name: Run PHPUnit
         env:
           APP_ENV: test

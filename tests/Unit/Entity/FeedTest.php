@@ -64,4 +64,54 @@ final class FeedTest extends TestCase
         $feed->recordSuccess();
         self::assertTrue($feed->isCollectionDue($now));
     }
+
+    public function testASuccessSchedulesTheNextCollectionAfterTheGivenDelayAndReactivatesAPausedFeed(): void
+    {
+        $feed = new Feed('https://example.test/feed.xml');
+        $now = new \DateTimeImmutable('2026-12-09 12:00:00');
+        $feed->pause();
+        self::assertFalse($feed->isCollectionDue($now));
+
+        $feed->recordSuccess($now, 810);
+
+        self::assertFalse($feed->isPaused());
+        self::assertFalse($feed->isCollectionDue($now->modify('+809 seconds')));
+        self::assertTrue($feed->isCollectionDue($now->modify('+810 seconds')));
+    }
+
+    public function testAZeroDelayLeavesTheFeedDueAtEveryPass(): void
+    {
+        $feed = new Feed('https://example.test/feed.xml');
+        $now = new \DateTimeImmutable('2026-12-09 12:00:00');
+
+        $feed->recordSuccess($now);
+
+        self::assertTrue($feed->isCollectionDue($now));
+    }
+
+    public function testAPausedFeedStaysPausedAcrossFailuresUntilASuccess(): void
+    {
+        $feed = new Feed('https://example.test/feed.xml');
+        $now = new \DateTimeImmutable('2026-12-09 12:00:00');
+        $feed->recordFailure(new \RuntimeException('Gone'), $now);
+        $feed->pause();
+
+        self::assertTrue($feed->isPaused());
+        self::assertFalse($feed->isCollectionDue($now->modify('+30 days')));
+    }
+
+    public function testAPermanentRedirectMovesTheFeedAndForgetsTheOldValidators(): void
+    {
+        $feed = new Feed('http://example.test/feed.xml');
+        $feed->recordFetchValidators('"old"', 'yesterday');
+        $oldHash = $feed->getCanonicalUrlHash();
+
+        $feed->moveTo('https://example.test/feed.xml');
+
+        self::assertSame('https://example.test/feed.xml', $feed->getCanonicalUrl());
+        self::assertSame(hash('sha256', 'https://example.test/feed.xml', true), $feed->getCanonicalUrlHash());
+        self::assertNotSame($oldHash, $feed->getCanonicalUrlHash());
+        self::assertNull($feed->getEtag());
+        self::assertNull($feed->getLastModified());
+    }
 }

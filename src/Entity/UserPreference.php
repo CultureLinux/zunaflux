@@ -9,6 +9,7 @@ use Symfony\Component\Uid\Uuid;
 
 #[ORM\Entity]
 #[ORM\Table(name: 'user_preference')]
+#[ORM\UniqueConstraint(name: 'uniq_user_preference_user', columns: ['user_id'])]
 final class UserPreference
 {
     #[ORM\Id]
@@ -42,7 +43,7 @@ final class UserPreference
     #[ORM\Column(name: 'notification_interval', options: ['default' => 1])]
     private int $notificationInterval = 1;
     /** @var list<int> */
-    #[ORM\Column(name: 'notification_times', type: 'json')]
+    #[ORM\Column(name: 'notification_times', type: 'json', options: ['default' => '[8]'])]
     private array $notificationTimes = [8];
 
     public function getNotificationMode(): string

@@ -118,7 +118,7 @@ final class CollectFeedTraceTest extends KernelTestCase
                     return new FetchedFeed(304, null, null, null, $url);
                 }
             };
-            $handler = new CollectFeedHandler($em, new CollectFeed($em, $fetcher, new FeedParser(), new NotificationOutbox($db)), new RelayNotificationOutbox($db, new MessageBus(), $logger), $logger);
+            $handler = new CollectFeedHandler($em, new CollectFeed($em, $fetcher, new FeedParser(), new NotificationOutbox($db)), new RelayNotificationOutbox($db, new MessageBus(), $logger), $logger, new \App\Application\Notification\IncidentMessage());
             $queryLogger->selects = 0;
             $handler(new CollectFeedMessage((string) $feedId));
 
