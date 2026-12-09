@@ -43,12 +43,12 @@ final class ArticleState
     #[ORM\Column(name: 'updated_at')]
     private \DateTimeImmutable $updatedAt;
 
-    public function __construct(User $user, Article $article)
+    public function __construct(User $user, Article $article, ?\DateTimeImmutable $now = null)
     {
         $this->id = Uuid::v7();
         $this->user = $user;
         $this->article = $article;
-        $this->updatedAt = new \DateTimeImmutable();
+        $this->updatedAt = $now ?? new \DateTimeImmutable();
     }
 
     public function isRead(): bool

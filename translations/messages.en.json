@@ -636,5 +636,7 @@
   "Disponibles lorsqu’un article est ouvert.": "Available when an article is open.",
   "ou": "or",
   "Afficher cette aide": "Show this help",
-  "(sans titre)": "(untitled)"
+  "(sans titre)": "(untitled)",
+  "Format d’export Zunaflux v1.": "Export format of Zunaflux v1.",
+  "Les états sont fournis à titre d’archive ; leur réimportation complète n’est pas prise en charge en v1.": "States are provided as an archive; importing them back in full is not supported in v1."
 }

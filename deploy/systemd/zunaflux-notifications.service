@@ -1,0 +1,26 @@
+[Unit]
+Description=Zunaflux notification delivery
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=zunaflux
+Group=zunaflux
+WorkingDirectory=/home/zunaflux/zunaflux
+Environment=APP_ENV=prod
+Environment=APP_DEBUG=0
+ExecStart=/opt/remi/php85/root/usr/bin/php bin/console app:notifications:send --env=prod --no-interaction
+TimeoutStartSec=120
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/zunaflux/zunaflux/var
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryMax=128M

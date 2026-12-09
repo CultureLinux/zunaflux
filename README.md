@@ -119,7 +119,9 @@ php85 bin/console app:maintenance:backfill-article-images --max-seconds=300 --en
 
 La recherche d’articles utilise l’index FULLTEXT d’InnoDB (titre et résumé) : les mots de trois lettres ou plus sont cherchés par préfixe et doivent tous être présents ; les mots plus courts, que l’index ignore, gardent une recherche par sous-chaîne. InnoDB écarte aussi des mots très courants (liste de mots vides) : pour les rendre cherchables, réglez `innodb_ft_enable_stopword=0` (et, si besoin, `innodb_ft_min_token_size=2`) dans la configuration MariaDB, redémarrez le serveur puis reconstruisez l’index avec `OPTIMIZE TABLE article`.
 
-Une [unité systemd](deploy/systemd/zunaflux-messenger.service) est fournie ; adaptez les chemins et l’utilisateur à votre serveur.
+Une [unité systemd](deploy/systemd/zunaflux-messenger.service) est fournie ; adaptez les chemins et l’utilisateur à votre serveur. La purge de rétention dispose aussi d’un [service](deploy/systemd/zunaflux-purge.service) et d’un [timer quotidien](deploy/systemd/zunaflux-purge.timer) (`systemctl enable --now zunaflux-purge.timer`). Hors Docker, la collecte (`zunaflux-collect.timer`, toutes les 5 minutes) et l'envoi des notifications (`zunaflux-notifications.timer`, chaque minute) ont leurs propres [services](deploy/systemd/) et timers ; les unités sont durcies (`ProtectSystem=strict`, écriture limitée à `var/`, `MemoryMax`).
+
+Une sauvegarde quotidienne est disponible hors Docker : [`deploy/backup/zunaflux-backup.sh`](deploy/backup/zunaflux-backup.sh) (dump `mariadb-dump --single-transaction` compressé et vérifié, archive des médias locaux s'il y en a, rotation `ZUNAFLUX_BACKUP_KEEP_DAYS`, 14 jours par défaut) avec son [service](deploy/systemd/zunaflux-backup.service) et son [timer](deploy/systemd/zunaflux-backup.timer). Les identifiants MariaDB vont dans un fichier d'options (`ZUNAFLUX_BACKUP_DB_CONFIG`, mode 0600), jamais sur la ligne de commande. Le script ne sauvegarde ni `.env.local`, ni la paire VAPID, ni `ZUNAFLUX_MASTODON_TOKEN_KEY` : conservez-les avec vos autres secrets.
 
 ### Partage Mastodon
 

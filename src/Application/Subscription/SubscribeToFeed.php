@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Subscription;
 
+use App\Application\Time\Clock;
+use App\Application\Time\SystemClock;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
@@ -17,6 +19,7 @@ final readonly class SubscribeToFeed
         private EntityManagerInterface $entityManager,
         private readonly SubscriptionRepository $subscriptions,
         private readonly FeedRepository $feeds,
+        private Clock $clock = new SystemClock(),
     ) {
     }
 
@@ -35,7 +38,7 @@ final readonly class SubscribeToFeed
                 throw new \App\Application\Exception\SubscriptionLimitReached();
             }
             $feed ??= $this->createFeed($candidate);
-            $subscription = new Subscription($user, $feed);
+            $subscription = new Subscription($user, $feed, $this->clock->now());
             $this->entityManager->persist($subscription);
         }
 

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Application\Installation;
 
+use App\Application\Time\Clock;
+use App\Application\Time\SystemClock;
 use App\Entity\User;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -13,6 +15,7 @@ final readonly class CreateInitialAdministrator
     public function __construct(
         private EntityManagerInterface $entityManager,
         private UserPasswordHasherInterface $passwordHasher,
+        private Clock $clock = new SystemClock(),
     ) {
     }
 
@@ -31,7 +34,7 @@ final readonly class CreateInitialAdministrator
                 return false;
             }
 
-            $user = new User($email);
+            $user = new User($email, $this->clock->now());
             $user->setPasswordHash($this->passwordHasher->hashPassword($user, $password));
             $user->addRole('ROLE_ADMIN');
 

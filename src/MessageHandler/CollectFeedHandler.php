@@ -68,12 +68,12 @@ final readonly class CollectFeedHandler
             }
             $incident = $this->incidents->findOneBy(['feed' => $feed]);
             if ($incident instanceof FeedIncident) {
-                $incident->report($error);
+                $incident->report($error, $this->clock->now());
             } else {
-                $incident = new FeedIncident($feed, $error);
+                $incident = new FeedIncident($feed, $error, $this->clock->now());
                 $this->entityManager->persist($incident);
             }
-            $this->entityManager->persist(new FeedIncidentOccurrence($incident, $error));
+            $this->entityManager->persist(new FeedIncidentOccurrence($incident, $error, $this->clock->now()));
             $this->entityManager->flush();
             $this->syncEntry($message, 'error', 0, $this->incidentMessage->describeError($error));
 

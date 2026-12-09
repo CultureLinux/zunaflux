@@ -16,6 +16,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class MastodonStatusController extends AbstractController
@@ -29,7 +30,7 @@ final class MastodonStatusController extends AbstractController
     ) {
     }
 
-    #[Route('/api/articles/{id}/mastodon-status', name: 'app_api_article_mastodon_status', methods: ['POST'])]
+    #[Route('/api/articles/{id}/mastodon-status', name: 'app_api_article_mastodon_status', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function publish(
         string $id,
         Request $request,

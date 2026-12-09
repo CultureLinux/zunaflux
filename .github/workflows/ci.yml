@@ -47,8 +47,8 @@ jobs:
           --health-timeout=5s
           --health-retries=5
     steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: ctype, iconv, mbstring, pdo_mysql, xml, dom, curl, intl
@@ -65,7 +65,7 @@ jobs:
         id: composer-cache
         run: echo "dir=$(php85 /usr/bin/composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
       - name: Cache Composer downloads
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ steps.composer-cache.outputs.dir }}
           key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
@@ -110,7 +110,7 @@ jobs:
         run: php85 vendor/bin/phpunit --log-junit var/reports/phpunit.xml
       - name: Preserve PHPUnit report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: phpunit-${{ github.run_id }}-${{ github.run_attempt }}
           path: var/reports/phpunit.xml
@@ -121,8 +121,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
       - name: Check workflow contracts
@@ -157,8 +157,8 @@ jobs:
       ZUNAFLUX_MEDIA_STORAGE: var/media
       DATABASE_URL: mysql://unused:unused@127.0.0.1:3306/unused?serverVersion=mariadb-10.11.0&charset=utf8mb4
     steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: ctype, iconv, mbstring, pdo_mysql, xml, dom, curl, intl
@@ -184,7 +184,7 @@ jobs:
     outputs:
       enabled: ${{ steps.detect.outputs.enabled }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - id: detect
         run: |
           if test -f Dockerfile && test -f tests/Container/docker-image-smoke.sh && test -f tests/Container/compose-config.sh; then
@@ -199,8 +199,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           coverage: none
@@ -211,7 +211,7 @@ jobs:
       - name: Build production image without publishing
         run: docker build --tag clinuxfr/zunaflux:ci-${{ github.sha }} .
       - name: Scan the image for fixable HIGH and CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: clinuxfr/zunaflux:ci-${{ github.sha }}
           severity: HIGH,CRITICAL
@@ -229,7 +229,7 @@ jobs:
         run: sh tests/Restoration/run.sh clinuxfr/zunaflux:ci-${{ github.sha }}
       - name: Preserve restoration report
         if: ${{ always() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: restoration-${{ github.run_id }}-${{ github.run_attempt }}
           path: var/restoration/
@@ -271,8 +271,8 @@ jobs:
           --health-timeout=5s
           --health-retries=5
     steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: ctype, iconv, mbstring, pdo_mysql, xml, dom, curl, intl
@@ -330,8 +330,8 @@ jobs:
           --health-timeout=5s
           --health-retries=5
     steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
           extensions: ctype, iconv, mbstring, pdo_mysql, xml, dom, curl, intl
@@ -346,7 +346,7 @@ jobs:
         run: touch .env
       - name: Install Composer dependencies
         run: php85 /usr/bin/composer install --no-interaction --prefer-dist --no-progress
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           cache: npm
@@ -367,7 +367,7 @@ jobs:
         run: npm run test:browser
       - name: Preserve browser failure diagnostics
         if: ${{ always() }}
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: browser-${{ github.run_id }}-${{ github.run_attempt }}
           path: |

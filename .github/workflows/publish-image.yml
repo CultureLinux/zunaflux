@@ -13,7 +13,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Validate publication version
         env:
           RELEASE_TAG: ${{ github.ref_name }}
@@ -32,7 +32,7 @@ jobs:
     outputs:
       dockerfile: ${{ steps.detect.outputs.dockerfile }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - id: detect
         run: |
           if test -f Dockerfile; then
@@ -49,13 +49,15 @@ jobs:
     if: ${{ needs.detect-docker.outputs.dockerfile == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # Gate for the registry credentials: add required reviewers to this environment in the repository settings.
+    environment: production
     # Serialize the complete alias calculation/build/push critical section.
     concurrency:
       group: publish-docker-clinuxfr-zunaflux
       cancel-in-progress: false
       queue: max
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ github.sha }}
       - name: Prepare release tags
@@ -89,10 +91,10 @@ jobs:
             sed 's/^/type=raw,value=/' "$RUNNER_TEMP/release-tags"
             echo 'RELEASE_TAGS'
           } >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-qemu-action@v4
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
       - id: metadata
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6
         with:
           images: clinuxfr/zunaflux
           # Never let metadata-action add an implicit latest alias.
@@ -102,11 +104,11 @@ jobs:
             ${{ steps.version.outputs.tags }}
           labels: |
             org.opencontainers.image.version=${{ github.ref_name }}
-      - uses: docker/login-action@v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      - uses: docker/build-push-action@v7
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
           push: true

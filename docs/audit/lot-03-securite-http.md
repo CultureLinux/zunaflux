@@ -59,17 +59,17 @@ curl -sI http://127.0.0.1:8080/login | grep -Ei 'content-security|x-frame|x-cont
 
 ## Statut d'avancement
 
-*Mis à jour le 20 novembre 2026. Codé, tests exécutés sur la base de test ; en attente du retour de validation du développeur (contrôles derrière le proxy HTTPS en particulier).*
+*Mis à jour le 9 décembre 2026. Les points laissés ouverts ici ont été traités par le lot 10 (validé par le développeur le 20 novembre 2026, derrière un nginx) et par la correction du 3.9 ci-dessous. Tests exécutés en local ; la CI est verte.*
 
 | ID | État | Note |
 |---|---|---|
-| 3.1 | Partiel | `trusted_proxies`/`trusted_headers` et variable `SYMFONY_TRUSTED_PROXIES` ajoutés (compose, `docker/env.example`, `.env.example`). **Non fait :** `cookie_secure: true` en prod, laissé à `auto` pour ne pas casser une installation HTTP. Le cookie `Secure` derrière proxy n'est pas testé. |
-| 3.2 | Appliqué | `User::isEqualTo()` (id, identifiant, mot de passe, rôles, statut). |
-| 3.3 | Partiel | `SecurityHeadersSubscriber` : `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `frame-ancestors 'none'`. **Non fait :** CSP stricte avec phase `Report-Only` et nonces, remplacement du widget Ko-fi, HSTS (à poser sur le proxy). |
+| 3.1 | Appliqué | `trusted_proxies`/`trusted_headers` et `SYMFONY_TRUSTED_PROXIES` (compose, `docker/env.example`, `.env.example`) ; cookies de session et remember-me `Secure` en production (désactivables par `ZUNAFLUX_COOKIE_SECURE=0`, voir lot 10) ; `ProductionCookiesTest`. |
+| 3.2 | Appliqué | `User::isEqualTo()` (id, identifiant, mot de passe, rôles, statut) ; test `HttpHardeningTest`. |
+| 3.3 | Appliqué | `SecurityHeadersSubscriber` : `nosniff`, `X-Frame-Options`, `Referrer-Policy`, `frame-ancestors 'none'`, plus CSP en `Report-Only` avec nonce et collecte `POST /csp-report` (lot 10). Le widget Ko-fi a disparu (lien seul). HSTS reste à poser sur le proxy (documenté). **Reste volontaire :** passer la CSP de `Report-Only` à l'application stricte, après lecture du journal. |
 | 3.4 | Appliqué | Limiteur `register` 3/heure/IP ; limiteur `login` inutilisé supprimé. |
 | 3.5 | Appliqué | Plages CGNAT, `198.18.0.0/15`, NAT64, 6to4, Teredo, IPv4-mapped refusées dans `UrlSafetyValidator`. |
-| 3.6 | Appliqué | `FeedParser` le faisait déjà ; contrôle `doctype` ajouté à `OpmlSubscriptionParser`. Pas de test avec un XML UTF-16. |
-| 3.7 | **Non traité** | `switch_user` en GET : change le parcours d'impersonation, décision requise. |
-| 3.8 | **Non traité** | `/setup` public : choix entre `ZUNAFLUX_SETUP_TOKEN` et documentation. |
-| 3.9 | Appliqué | UUID de catégorie invalide : 404 ; filtres `subscription`, `category`, `from`, `to` de `/api/articles` : 400. Les autres routes du constat n'ont pas été auditées une à une. |
-| 3.10 | Appliqué | Message générique + journalisation à la création d'utilisateur ; refus de désactiver ou rétrograder le dernier admin actif (sans test automatisé). |
+| 3.6 | Appliqué | Contrôle `doctype` dans `FeedParser` et `OpmlSubscriptionParser` ; tests d'un XML UTF-16 avec entités (flux et OPML). |
+| 3.7 | Appliqué | Paramètre `switch_user` supprimé ; bascule côté serveur après contrôle CSRF (lot 10). |
+| 3.8 | Appliqué | `ZUNAFLUX_SETUP_TOKEN` facultatif (lot 10). |
+| 3.9 | Appliqué | Les 24 routes à `{id}`/`{runId}` portent `requirements: Requirement::UUID` : un identifiant invalide donne 404 avant le contrôleur. Les identifiants lus dans les formulaires étaient déjà validés ; filtres de `/api/articles` : 400. Les gabarits qui fabriquent une URL avec marqueur (`__run_id__`) passent par un UUID de remplissage remplacé par `|replace`. Test `HttpHardeningTest::testAnInvalidIdentifierInAnUrlGivesA404NotA500` (13 routes). |
+| 3.10 | Appliqué | Message générique + journalisation ; refus de désactiver ou rétrograder le dernier admin actif (couvert par `AdminUserRoutesTest`). |

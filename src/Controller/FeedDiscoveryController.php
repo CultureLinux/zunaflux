@@ -11,6 +11,7 @@ use App\Application\Exception\TranslatableException;
 use App\Domain\Feed\PageFetcherInterface;
 use App\Domain\Feed\FeedDiscovery;
 use Psr\Cache\CacheItemPoolInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -21,7 +22,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 final class FeedDiscoveryController extends AbstractController
 {
     #[Route('/subscriptions/discovery/live', name: 'app_feed_discovery_live', methods: ['POST'])]
-    public function live(Request $request, PageFetcherInterface $fetcher, FeedDiscovery $discovery, TranslatorInterface $translator): Response
+    public function live(Request $request, PageFetcherInterface $fetcher, FeedDiscovery $discovery, TranslatorInterface $translator, LoggerInterface $logger): Response
     {
         $this->user();
         if (!$this->isCsrfTokenValid('discover-feed', $request->request->getString('_token'))) {
@@ -51,7 +52,9 @@ final class FeedDiscoveryController extends AbstractController
                 : $translator->trans($e->getMessage());
 
             return $this->json(['error' => $message, 'reason' => 403 === $e->getCode() ? 'site_forbidden' : 'fetch_error'], 422);
-        } catch (\Throwable) {
+        } catch (\Throwable $error) {
+            $logger->warning('Feed discovery failed unexpectedly.', ['exception' => $error::class]);
+
             return $this->json(['error' => $translator->trans('La page n’a pas pu être consultée. Vérifiez son adresse et réessayez.')], 422);
         }
     }

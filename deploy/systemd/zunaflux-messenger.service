@@ -10,7 +10,7 @@ Group=zunaflux
 WorkingDirectory=/home/zunaflux/zunaflux
 Environment=APP_ENV=prod
 Environment=APP_DEBUG=0
-ExecStart=/opt/remi/php85/root/usr/bin/php bin/console messenger:consume async --env=prod --no-interaction --time-limit=3600 --memory-limit=256M --failure-limit=10 -vv
+ExecStart=/opt/remi/php85/root/usr/bin/php bin/console messenger:consume async --env=prod --no-interaction --time-limit=3600 --memory-limit=256M --failure-limit=10 -v
 ExecReload=/opt/remi/php85/root/usr/bin/php bin/console messenger:stop-workers --env=prod --no-interaction
 Restart=always
 RestartSec=5
@@ -18,6 +18,16 @@ TimeoutStopSec=60
 KillSignal=SIGTERM
 NoNewPrivileges=true
 PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/zunaflux/zunaflux/var
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryMax=512M
 
 [Install]
 WantedBy=multi-user.target

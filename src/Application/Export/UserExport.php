@@ -20,6 +20,7 @@ use App\Repository\ReadingDailyStatRepository;
 use App\Repository\SavedFilterRepository;
 use App\Repository\SubscriptionRepository;
 use App\Repository\UserPreferenceRepository;
+use Symfony\Contracts\Translation\TranslatorInterface;
 
 final readonly class UserExport
 {
@@ -31,6 +32,7 @@ final readonly class UserExport
         private readonly SavedFilterRepository $savedFilters,
         private readonly ArticleStateRepository $articleStates,
         private readonly ReadingDailyStatRepository $dailyStats,
+        private readonly TranslatorInterface $translator,
         private Clock $clock = new SystemClock(),
     ) {
     }
@@ -99,7 +101,8 @@ final readonly class UserExport
                     $stats,
                 ),
             ),
-            'README.txt' => "Format d’export Zunaflux v1.\nLes états sont fournis à titre d’archive ; leur réimportation complète n’est pas prise en charge en v1.\n",
+            'README.txt' => $this->translator->trans('Format d’export Zunaflux v1.')
+                ."\n".$this->translator->trans('Les états sont fournis à titre d’archive ; leur réimportation complète n’est pas prise en charge en v1.')."\n",
         ];
 
         return ['filename' => 'zunaflux-export-'.$this->clock->now()->format('Ymd').'.zip', 'contents' => $this->archive->create($entries)];

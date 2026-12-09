@@ -72,7 +72,7 @@ final readonly class SendNotificationDigests implements DigestSender
                     continue;
                 }
                 if (!PushEndpoint::isAllowed($device->getEndpoint())) {
-                    $device->recordResult('failed');
+                    $device->recordResult('failed', $now);
                     $this->em->flush();
                     $this->logger->warning('Point de terminaison non autorisé.', $context + ['status' => 'unsupported_endpoint']);
                     continue;
@@ -84,7 +84,7 @@ final readonly class SendNotificationDigests implements DigestSender
                 try {
                     $report = $this->delivery->send($device, $payload);
                 } catch (\Throwable $error) {
-                    $device->recordResult('failed');
+                    $device->recordResult('failed', $now);
                     $this->em->flush();
                     $this->diagnostics->exception('récapitulatif', 'envoi', $error);
                     $this->logger->warning('Échec du récapitulatif.', $context + ['status' => 'delivery_error']);

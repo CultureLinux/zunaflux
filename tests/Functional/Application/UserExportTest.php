@@ -63,6 +63,31 @@ final class UserExportTest extends RollbackKernelTestCase
         }
     }
 
+    public function testTheArchiveReadmeFollowsTheInterfaceLanguage(): void
+    {
+        $owner = $this->user('readme');
+        $this->em->flush();
+        $translator = self::getContainer()->get('translator');
+        $readme = static function (array $export): string {
+            $path = tempnam(sys_get_temp_dir(), 'zunaflux-export');
+            file_put_contents($path, $export['contents']);
+            $zip = new \ZipArchive();
+            try {
+                $zip->open($path);
+
+                return (string) $zip->getFromName('README.txt');
+            } finally {
+                $zip->close();
+                unlink($path);
+            }
+        };
+
+        $translator->setLocale('en');
+        self::assertStringContainsString('Export format of Zunaflux v1.', $readme(self::getContainer()->get(UserExport::class)->create($owner)));
+        $translator->setLocale('fr');
+        self::assertStringContainsString('Format d’export Zunaflux v1.', $readme(self::getContainer()->get(UserExport::class)->create($owner)));
+    }
+
     public function testTheOpmlGroupsSubscriptionsByCategoryAndEscapesTitles(): void
     {
         $user = $this->user();

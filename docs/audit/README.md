@@ -59,19 +59,19 @@ L'ordre recommandé suit le rapport gain/risque. Les lots 1 à 3 sont courts et 
 
 | Lot | Thème | Priorité | Effort | Migration | Statut | Fichier |
 |---|---|---|---|---|---|---|
-| 1 | Stabilité de la collecte des flux | Haute | M | Non | Partiel, non validé | [lot-01-collecte.md](lot-01-collecte.md) |
-| 2 | Rétention et purge des données | Haute | S–M | Oui (index) | Codé 2.1–2.4, non validé | [lot-02-retention.md](lot-02-retention.md) |
-| 3 | Exposition HTTP et sessions | Haute | S–M | Non | Partiel, non validé | [lot-03-securite-http.md](lot-03-securite-http.md) |
-| 4 | Performances SQL de la lecture | Haute | M–L | Oui (index) | Partiel (4.1, 4.3, 4.9…), non validé | [lot-04-performances-sql.md](lot-04-performances-sql.md) |
-| 5 | Exploitation Docker et observabilité | Haute | M | Non | Partiel (5.1, 5.3, 5.4…), non validé | [lot-05-exploitation.md](lot-05-exploitation.md) |
-| 6 | CI, analyse statique et supply chain | Moyenne | M | Non | Partiel (6.1, 6.2, 6.4, 6.7), non validé | [lot-06-ci-qualite.md](lot-06-ci-qualite.md) |
-| 7 | Accessibilité et i18n | Moyenne | M | Non | Partiel (7.1, 7.4, 7.5, 7.8, 7.11…), non validé | [lot-07-accessibilite-i18n.md](lot-07-accessibilite-i18n.md) |
-| 8 | Robustesse front, PWA et poids des assets | Moyenne | M | Non | Partiel (8.1, 8.2, 8.3, 8.6…), non validé | [lot-08-front-pwa.md](lot-08-front-pwa.md) |
-| 9 | Architecture et dette de code | Basse | L | Non | Appliqué (9.A à 9.D) avec restes listés, non validé | [lot-09-architecture.md](lot-09-architecture.md) |
+| 1 | Stabilité de la collecte des flux | Haute | M | Non | Appliqué (écart : `NamedLock`), non validé | [lot-01-collecte.md](lot-01-collecte.md) |
+| 2 | Rétention et purge des données | Haute | S–M | Oui (index) | Appliqué (2.1–2.6), non validé | [lot-02-retention.md](lot-02-retention.md) |
+| 3 | Exposition HTTP et sessions | Haute | S–M | Non | Appliqué (reste : CSP stricte), non validé | [lot-03-securite-http.md](lot-03-securite-http.md) |
+| 4 | Performances SQL de la lecture | Haute | M–L | Oui (index) | Appliqué (reste : EXPLAIN et index 4.9), non validé | [lot-04-performances-sql.md](lot-04-performances-sql.md) |
+| 5 | Exploitation Docker et observabilité | Haute | M | Non | Appliqué (5.2 à 5.12 via lot 11, 5.9 et 5.10 hors Docker), non validé | [lot-05-exploitation.md](lot-05-exploitation.md) |
+| 6 | CI, analyse statique et supply chain | Moyenne | M | Non | Appliqué (reste : ShellCheck bloquant), non validé | [lot-06-ci-qualite.md](lot-06-ci-qualite.md) |
+| 7 | Accessibilité et i18n | Moyenne | M | Non | Appliqué (reste : validation navigateur), non validé | [lot-07-accessibilite-i18n.md](lot-07-accessibilite-i18n.md) |
+| 8 | Robustesse front, PWA et poids des assets | Moyenne | M | Non | Appliqué (reste : validation navigateur), non validé | [lot-08-front-pwa.md](lot-08-front-pwa.md) |
+| 9 | Architecture et dette de code | Basse | L | Non | Appliqué et validé | [lot-09-architecture.md](lot-09-architecture.md) |
 | 10 | Sécurité applicative et valeurs par défaut | Haute | M | Non | Appliqué et validé | [lot-10-securite-applicative.md](lot-10-securite-applicative.md) |
-| 11 | Exploitation Docker et défauts de déploiement | Haute | M | Non | Appliqué, non validé | [lot-11-exploitation-docker.md](lot-11-exploitation-docker.md) |
-| 12 | Données, collecte et performances | Moyenne | L | Oui | Codé (restes 4.3, 4.7, 4.9), non validé | [lot-12-donnees-performances.md](lot-12-donnees-performances.md) |
-| 13 | Front, accessibilité et PWA | Moyenne | M | Non | À faire (validation navigateur) | [lot-13-front-accessibilite-pwa.md](lot-13-front-accessibilite-pwa.md) |
+| 11 | Exploitation Docker et défauts de déploiement | Haute | M | Non | Appliqué, CI verte, reste : machine propre et publication | [lot-11-exploitation-docker.md](lot-11-exploitation-docker.md) |
+| 12 | Données, collecte et performances | Moyenne | L | Oui | Appliqué (reste : EXPLAIN et index 4.9, rattrapage `has_image`), non validé | [lot-12-donnees-performances.md](lot-12-donnees-performances.md) |
+| 13 | Front, accessibilité et PWA | Moyenne | M | Non | Appliqué, CI navigateur verte, reste : lecteur d'écran et PWA sur appareil | [lot-13-front-accessibilite-pwa.md](lot-13-front-accessibilite-pwa.md) |
 | 14 | Qualité, CI et architecture résiduelle | Basse | M–L | Non | Codé (reste ShellCheck bloquant), non validé | [lot-14-qualite-ci-architecture.md](lot-14-qualite-ci-architecture.md) |
 
 Le détail de ce qui est appliqué, partiel ou laissé de côté figure dans la section « Statut d'avancement » de chaque fichier de lot.
@@ -117,4 +117,4 @@ Les commandes qui **modifient une base ou l'environnement** (migrations, `docker
 
 ## Points écartés (décision du 20 novembre 2026)
 
-Ces points restent ouverts dans les lots 1 à 9 mais sont volontairement hors des lots 10 à 14 : 4.4 (table de compteurs de non-lus, optimisation prématurée), 5.9 (sauvegardes automatisées, dépendantes de l'hébergeur : une commande `mariadb-dump` documentée suffit), 5.10 (durcissement systemd hors Docker), 6.3 (épinglage des actions par SHA et environnement `production` : Dependabot couvre les mises à jour), et, au lot 9, l'horloge dans les entités et les exceptions techniques génériques. Les changements incompatibles des lots 10 et 11 sont annoncés uniquement dans une section « Changements incompatibles » du `README.md`.
+Ces points restent ouverts (5.9, 5.10 et 6.3 ont été repris le 9 décembre 2026) dans les lots 1 à 9 mais sont volontairement hors des lots 10 à 14 : 4.4 (table de compteurs de non-lus, optimisation prématurée ; la passe unique a été faite au 9 décembre 2026), et, au lot 9, l'horloge dans les entités et les exceptions techniques génériques (repris le 9 décembre 2026 : voir le lot 9). Les changements incompatibles des lots 10 et 11 sont annoncés uniquement dans une section « Changements incompatibles » du `README.md`.

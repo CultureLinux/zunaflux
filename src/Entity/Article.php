@@ -43,7 +43,7 @@ final class Article
     #[ORM\Column(name: 'has_image', nullable: true)]
     private ?bool $hasImage;
 
-    public function __construct(Feed $feed, ParsedFeedItem $item, ?bool $hasImage = null)
+    public function __construct(Feed $feed, ParsedFeedItem $item, ?bool $hasImage = null, ?\DateTimeImmutable $collectedAt = null)
     {
         $this->hasImage = $hasImage;
         $this->id = Uuid::v7();
@@ -55,7 +55,7 @@ final class Article
         $this->summary = $item->summary;
         $this->content = $item->content;
         $this->publishedAt = $item->publishedAt;
-        $this->collectedAt = new \DateTimeImmutable();
+        $this->collectedAt = $collectedAt ?? new \DateTimeImmutable();
     }
 
     public function getId(): Uuid

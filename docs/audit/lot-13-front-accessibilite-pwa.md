@@ -25,3 +25,26 @@
 - Aucune violation axe « serious » ou « critical » sur lecture, préférences et connexion.
 - Le focus reste cohérent après fermeture d'un article.
 - La PWA s'installe et reste utilisable hors ligne pour la page de repli.
+
+## Statut d'avancement
+
+*Mis à jour le 9 décembre 2026. Codé ; tests JavaScript (79) et PHPUnit exécutés en local. **Exécuté en CI GitHub : les jobs `browser` (Playwright + axe, Node 24), `assets` et `javascript` sont verts jusqu'à `main`** (retour du développeur). Reste le contrôle humain décrit en bas de page.*
+
+| ID | État | Note |
+|---|---|---|
+| 7.2 | Appliqué, testé en navigateur | Le focus revient à la ligne de l'article (ou à la suivante) après fermeture du lecteur ; test Playwright `le focus revient sur la ligne de l’article après fermeture du lecteur`. |
+| 7.9 | Appliqué, testé en navigateur | `j`/`k` et flèches pour naviguer, `s` pour enregistrer, `?` ouvre l'aide ; ignorés dans les champs de saisie et quand un dialogue est ouvert ; test Playwright `les raccourcis j, k et ? naviguent et affichent l’aide sans gêner la saisie`. |
+| 7.10 | Appliqué | Aide des raccourcis dans un `<dialog>` modal (`data-shortcuts-dialog`). |
+| 7.12 | Appliqué | Le bouton « enregistrer » du mode zen est une vraie bascule : `aria-pressed` suit l'état. |
+| 7.7 | Appliqué | Accent par défaut `#4A6A99`, jeton `--input-border`, test `accent-contrast.test.cjs` sur les accents au choix. |
+| 7.6 | Appliqué | `role="alert"` pour les erreurs seulement, `role="status"` sinon ; erreurs conservées jusqu'à fermeture, pause au survol et au focus. |
+| 8.3 | Appliqué (sauf `srcset`) | Icônes `maskable` 192/512 (marge de sécurité), vignettes 320×180 déclarées, logo et icônes sous 50 Ko (icônes 512 allégées à 42 Ko le 9 décembre). `srcset` sans objet : le relais d'images renvoie l'original, il n'existe pas de variantes. |
+| 8.4 | Appliqué | Service worker enregistré partout (`pwa.js`), page hors ligne, `/assets/*` en cache d'abord ; pages et API jamais mises en cache (données propres à chaque compte, partage d'appareil). **Écart avec la recommandation :** pas de cache « réseau d'abord » pour les pages, volontairement. |
+| 8.5 | Appliqué | Plus aucun `fetch()` direct hors de `assets/reading/api.js` : `feed-sync`, `subscription-refresh`, `subscription-page`, `feed-retry` et `mastodon-share` passent par `fetchJson`/`sendJson` (derniers appels convertis le 9 décembre 2026). |
+| 8.11 | Appliqué | Relais d'images : `private, max-age=86400` (cache navigateur seul, rien n'est stocké côté serveur). |
+| 3.4 (lot 7) | Appliqué | `@axe-core/playwright` (dépendance de développement acceptée) sur la connexion, la lecture, le lecteur d'article ouvert et les préférences, thèmes clair et sombre ; aucune violation « serious » ou « critical » (job `browser` de la CI). |
+
+**Reste pour fermer le lot (contrôle humain, non automatisable) :**
+- passage au lecteur d'écran (NVDA/VoiceOver) sur la lecture, l'aide des raccourcis et les toasts d'erreur ;
+- installation de la PWA sur un appareil (écran d'installation avec les icônes `maskable`, page hors ligne coupée du réseau, clic sur une notification qui focalise un onglet existant).
+

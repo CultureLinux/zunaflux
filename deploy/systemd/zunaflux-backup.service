@@ -1,0 +1,26 @@
+[Unit]
+Description=Zunaflux database and media backup
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=zunaflux
+Group=zunaflux
+# Copy deploy/backup/zunaflux-backup.sh to /usr/local/bin and fill /etc/zunaflux/backup.env (mode 0600), e.g.:
+#   ZUNAFLUX_BACKUP_DB_NAME=zunaflux
+#   ZUNAFLUX_BACKUP_DB_CONFIG=/etc/zunaflux/backup.cnf
+#   ZUNAFLUX_BACKUP_MEDIA_DIR=/home/zunaflux/zunaflux/var/media
+EnvironmentFile=/etc/zunaflux/backup.env
+ExecStart=/usr/local/bin/zunaflux-backup.sh
+TimeoutStartSec=3600
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/backups/zunaflux
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true

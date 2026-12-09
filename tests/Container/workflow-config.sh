@@ -20,3 +20,12 @@ if grep -Eq 'docker/(login|build-push)-action|docker login|docker push' "$workfl
     printf '%s\n' 'CI must not authenticate or push an image.' >&2
     exit 1
 fi
+
+# Every external action is pinned by commit SHA (the version stays in a trailing comment for Dependabot).
+# Local reusable workflows (./...) are exempt.
+for file in .github/workflows/*.yml; do
+    if grep -E '^[[:space:]-]*uses:[[:space:]]' "$file" | grep -Ev 'uses:[[:space:]]+\./' | grep -Evq '@[0-9a-f]{40}[[:space:]]+#'; then
+        printf '%s\n' "An action in $file is not pinned by commit SHA." >&2
+        exit 1
+    fi
+done

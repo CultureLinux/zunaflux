@@ -34,14 +34,14 @@ class MastodonHttpClient
                 'max_bytes' => 1_048_576,
             ]);
         } catch (\InvalidArgumentException $error) {
-            throw new \RuntimeException('L’instance Mastodon ne résout pas vers une adresse publique.', 0, $error);
+            throw new MastodonUnavailable('L’instance Mastodon ne résout pas vers une adresse publique.', 0, $error);
         } catch (HttpFetchFailed $error) {
-            throw new \RuntimeException('La connexion à Mastodon a échoué.', 0, $error);
+            throw new MastodonUnavailable('La connexion à Mastodon a échoué.', 0, $error);
         }
         try {
             $data = json_decode($response->body, true, 32, JSON_THROW_ON_ERROR);
         } catch (\JsonException) {
-            throw new \RuntimeException('Réponse Mastodon invalide.');
+            throw new MastodonUnavailable('Réponse Mastodon invalide.');
         }
         if ($response->status < 200 || $response->status >= 300 || !is_array($data)) {
             throw new MastodonApiException($response->status);

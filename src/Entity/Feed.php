@@ -51,12 +51,12 @@ final class Feed
     #[ORM\Column(name: 'last_error', length: 255, nullable: true)] private ?string $lastError = null;
     #[ORM\Column(name: 'next_collection_at', nullable: true)] private ?\DateTimeImmutable $nextCollectionAt = null;
 
-    public function __construct(string $url)
+    public function __construct(string $url, ?\DateTimeImmutable $now = null)
     {
         $this->id = Uuid::v7();
         $this->canonicalUrl = self::canonicalizeUrl($url);
         $this->canonicalUrlHash = hash('sha256', $this->canonicalUrl, true);
-        $this->createdAt = new \DateTimeImmutable();
+        $this->createdAt = $now ?? new \DateTimeImmutable();
     }
 
     public function getId(): Uuid

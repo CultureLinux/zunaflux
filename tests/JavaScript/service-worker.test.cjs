@@ -107,3 +107,28 @@ test('fingerprinted assets are cache first and API calls, writes and other origi
     assert.equal(worker.dispatch(req('/assets/app.js', { method: 'POST' })).responded, undefined);
     assert.equal(worker.dispatch(req('/assets/app.js', { origin: 'https://elsewhere.test' })).responded, undefined);
 });
+
+const pushBody = (language, payload) => {
+    const handlers = {};
+    let shown;
+    const context = {
+        URL,
+        self: {
+            location: { origin: 'https://zunaflux.test' },
+            navigator: { language },
+            addEventListener: (type, handler) => { handlers[type] = handler; },
+            registration: { showNotification: async (title, options) => { shown = options; } },
+        },
+    };
+    vm.runInNewContext(fs.readFileSync('public/sw.js', 'utf8'), context);
+    handlers.push({ data: { json: () => payload }, waitUntil: () => {} });
+    return shown.body;
+};
+
+test('the fallback notification text follows the browser language', () => {
+    assert.equal(pushBody('fr-FR', {}), 'Votre veille a été actualisée.');
+    assert.equal(pushBody('en-GB', {}), 'Your feeds have been updated.');
+    assert.equal(pushBody('de', {}), 'Ihre Feeds wurden aktualisiert.');
+    assert.equal(pushBody('es', {}), 'Your feeds have been updated.');
+    assert.equal(pushBody('en', { body: 'Sent by the server' }), 'Sent by the server');
+});

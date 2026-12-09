@@ -134,9 +134,9 @@ final class PushSubscription
         $this->deviceLabel = $label;
     }
 
-    public function recordResult(string $result): void
+    public function recordResult(string $result, ?\DateTimeImmutable $now = null): void
     {
         $this->lastResult = $result;
-        $this->lastResultAt = new \DateTimeImmutable();
+        $this->lastResultAt = $now ?? new \DateTimeImmutable();
     }
 }

@@ -25,6 +25,7 @@ use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -67,7 +68,7 @@ final class ArticleController extends AbstractController
         );
     }
 
-    #[Route('/subscriptions/{id}/mark-read', name: 'app_subscription_mark_read', methods: ['POST'])]
+    #[Route('/subscriptions/{id}/mark-read', name: 'app_subscription_mark_read', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function markSubscriptionRead(
         string $id,
         Request $request,
@@ -136,7 +137,7 @@ final class ArticleController extends AbstractController
         }
     }
 
-    #[Route('/categories/{id}/mark-read', name: 'app_category_mark_read', methods: ['POST'])]
+    #[Route('/categories/{id}/mark-read', name: 'app_category_mark_read', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function markCategoryRead(
         string $id,
         Request $request,
@@ -188,7 +189,7 @@ final class ArticleController extends AbstractController
         }, $items), 'nextCursor' => $nextCursor, 'hasMore' => $hasMore]);
     }
 
-    #[Route('/api/articles/{id}', name: 'app_api_article_show', methods: ['GET'])]
+    #[Route('/api/articles/{id}', name: 'app_api_article_show', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
     public function show(
         string $id,
         Request $request,
@@ -239,7 +240,7 @@ final class ArticleController extends AbstractController
         );
     }
 
-    #[Route('/api/articles/{id}/images/{index}', name: 'app_api_article_image', requirements: ['index' => '\d+'], methods: ['GET'])]
+    #[Route('/api/articles/{id}/images/{index}', name: 'app_api_article_image', requirements: ['id' => Requirement::UUID, 'index' => '\d+'], methods: ['GET'])]
     public function image(
         string $id,
         int $index,
@@ -276,7 +277,7 @@ final class ArticleController extends AbstractController
         return $response;
     }
 
-    #[Route('/api/articles/{id}/state', name: 'app_api_article_state', methods: ['PATCH'])]
+    #[Route('/api/articles/{id}/state', name: 'app_api_article_state', methods: ['PATCH'], requirements: ['id' => Requirement::UUID])]
     public function updateState(
         string $id,
         Request $request,
@@ -325,22 +326,15 @@ final class ArticleController extends AbstractController
         ) {
             return $this->json(['error' => $this->translator->trans('Action invalide.')], 422);
         }
-        if (['isRead' => true] === $changes) {
-            // The common case (mark as read) is set-based: a few statements for up to 100 articles.
-            $readable = $markRead->markArticles($this->currentUser(), array_values(array_unique(array_filter($ids, 'is_string'))));
-
-            return $this->json(['matched' => count($ids), 'changed' => $readable, 'skipped' => count($ids) - $readable]);
-        }
+        $articleIds = array_values(array_unique(array_filter($ids, 'is_string')));
         $changed = 0;
-        foreach ($ids as $id) {
-            if (!is_string($id)) {
-                continue;
-            }
-            try {
-                $articleStateService->update($this->currentUser(), $this->readableArticle($id, $this->articles), $changes);
-                ++$changed;
-            } catch (\DomainException|\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
-            }
+        if (true === ($changes['isRead'] ?? null)) {
+            // Marking as read also records first reads: set-based, a few statements for up to 100 articles.
+            $changed = $markRead->markArticles($this->currentUser(), $articleIds);
+            unset($changes['isRead']);
+        }
+        if ([] !== $changes) {
+            $changed = $articleStateService->updateMany($this->currentUser(), $articleIds, $changes);
         }
 
         return $this->json(['matched' => count($ids), 'changed' => $changed, 'skipped' => count($ids) - $changed]);

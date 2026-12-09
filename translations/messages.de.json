@@ -636,5 +636,7 @@
   "Disponibles lorsqu’un article est ouvert.": "Verfügbar, wenn ein Artikel geöffnet ist.",
   "ou": "oder",
   "Afficher cette aide": "Diese Hilfe anzeigen",
-  "(sans titre)": "(ohne Titel)"
+  "(sans titre)": "(ohne Titel)",
+  "Format d’export Zunaflux v1.": "Exportformat von Zunaflux v1.",
+  "Les états sont fournis à titre d’archive ; leur réimportation complète n’est pas prise en charge en v1.": "Die Zustände werden als Archiv bereitgestellt; ein vollständiger Wiederimport wird in v1 nicht unterstützt."
 }

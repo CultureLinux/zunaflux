@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Administration;
 
 use App\Application\Exception\BusinessRuleViolation;
+use App\Application\Time\Clock;
+use App\Application\Time\SystemClock;
 use App\Entity\Feed;
 use App\Entity\FeedIncident;
 use App\Repository\FeedIncidentRepository;
@@ -22,6 +24,7 @@ final readonly class FeedAdministration
         private EntityManagerInterface $entityManager,
         private SubscriptionRepository $subscriptions,
         private FeedIncidentRepository $incidents,
+        private Clock $clock = new SystemClock(),
     ) {
     }
 
@@ -50,7 +53,7 @@ final readonly class FeedAdministration
 
     public function acknowledge(FeedIncident $incident): void
     {
-        $incident->acknowledge();
+        $incident->acknowledge($this->clock->now());
         $this->entityManager->flush();
     }
 }

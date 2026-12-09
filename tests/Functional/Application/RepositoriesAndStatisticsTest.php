@@ -85,6 +85,10 @@ final class RepositoriesAndStatisticsTest extends RollbackKernelTestCase
         $summary = $counters->summary($user);
         self::assertSame([3, 1, 2], [(int) $summary['all']['total'], (int) $summary['all']['read_count'], (int) $summary['all']['unread_count']]);
         self::assertSame((string) $feed->getId(), $summary['feeds'][0]['id']);
+        self::assertSame([3, 1, 2], [$summary['feeds'][0]['total'], $summary['feeds'][0]['read_count'], $summary['feeds'][0]['unread_count']]);
+        self::assertCount(1, $summary['categories']);
+        self::assertNull($summary['categories'][0]['id']);
+        self::assertSame([3, 1, 2], [$summary['categories'][0]['total'], $summary['categories'][0]['read_count'], $summary['categories'][0]['unread_count']]);
         self::assertSame([], self::getContainer()->get(ReadingCounters::class)->perSubscription($this->user()));
     }
 

@@ -40,7 +40,10 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('push', (event) => {
     let data = {};
     try { data = event.data ? event.data.json() : {}; } catch (_) { /* use generic text */ }
-    const body = typeof data.body === 'string' ? data.body : 'Votre veille a été actualisée.';
+    // The server normally sends a localized body; this fallback follows the browser language.
+    const fallbacks = { fr: 'Votre veille a été actualisée.', en: 'Your feeds have been updated.', de: 'Ihre Feeds wurden aktualisiert.' };
+    const language = String(self.navigator?.language ?? 'fr').slice(0, 2).toLowerCase();
+    const body = typeof data.body === 'string' ? data.body : (fallbacks[language] ?? fallbacks.en);
     event.waitUntil(self.registration.showNotification('Zunaflux', {
         body,
         icon: '/images/icone-pwa-192.png',

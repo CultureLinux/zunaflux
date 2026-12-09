@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -23,6 +24,7 @@ final class ContactController extends AbstractController
         #[Autowire(service: 'limiter.contact')]
         RateLimiterFactoryInterface $contactLimiter,
         TranslatorInterface $translator,
+        LoggerInterface $logger,
     ): Response {
         if ($request->isMethod('GET')) {
             return $this->render('contact/index.html.twig', ['data' => [], 'errors' => []]);
@@ -63,7 +65,10 @@ final class ContactController extends AbstractController
                     ->subject('Contact Zunaflux — '.$data['subject'])
                     ->text("Nom : {$data['name']}\nE-mail : {$data['email']}\n\n{$data['message']}"),
             );
-        } catch (\Throwable) {
+        } catch (\Throwable $error) {
+            // Only the class: transport errors can carry credentials.
+            $logger->error('Contact message could not be sent.', ['exception' => $error::class]);
+
             return $this->render(
                 'contact/index.html.twig',
                 ['data' => $data, 'errors' => ['form' => $translator->trans('Le message n’a pas pu être envoyé. Réessayez ultérieurement.')]],

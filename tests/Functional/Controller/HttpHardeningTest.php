@@ -42,6 +42,40 @@ final class HttpHardeningTest extends WebTestCase
         }
     }
 
+    public function testAnInvalidIdentifierInAnUrlGivesA404NotA500(): void
+    {
+        $client = static::createClient();
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $user = new User('bad-id-'.bin2hex(random_bytes(8)).'@example.test');
+        $em->persist($user);
+        $em->flush();
+
+        try {
+            $client->loginUser($user);
+            $requests = [
+                ['POST', '/subscriptions/not-a-uuid/delete'],
+                ['POST', '/subscriptions/not-a-uuid/mark-read'],
+                ['POST', '/categories/not-a-uuid/update'],
+                ['POST', '/categories/not-a-uuid/refresh'],
+                ['GET', '/subscriptions/refresh/not-a-uuid'],
+                ['GET', '/api/articles/not-a-uuid'],
+                ['PATCH', '/api/articles/not-a-uuid/state'],
+                ['GET', '/api/articles/not-a-uuid/images/0'],
+                ['POST', '/api/articles/not-a-uuid/mastodon-status'],
+                ['PATCH', '/api/saved-filters/not-a-uuid'],
+                ['POST', '/preferences/push-device/not-a-uuid/test'],
+                ['POST', '/admin/users/not-a-uuid'],
+                ['GET', '/admin/feed-sync/not-a-uuid'],
+            ];
+            foreach ($requests as [$method, $uri]) {
+                $client->request($method, $uri);
+                self::assertResponseStatusCodeSame(404, $method.' '.$uri);
+            }
+        } finally {
+            $em->getConnection()->executeStatement('DELETE FROM app_user WHERE id = ?', [$user->getId()->toBinary()]);
+        }
+    }
+
     public function testMalformedFiltersAreRejectedWithA4xxInsteadOfA500(): void
     {
         $client = static::createClient();

@@ -40,12 +40,12 @@ final class Subscription
     #[ORM\Column(name: 'created_at')]
     private \DateTimeImmutable $createdAt;
 
-    public function __construct(User $user, Feed $feed)
+    public function __construct(User $user, Feed $feed, ?\DateTimeImmutable $now = null)
     {
         $this->id = Uuid::v7();
         $this->user = $user;
         $this->feed = $feed;
-        $this->createdAt = new \DateTimeImmutable();
+        $this->createdAt = $now ?? new \DateTimeImmutable();
     }
 
     public function getFeed(): Feed

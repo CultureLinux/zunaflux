@@ -67,9 +67,9 @@ APP_ENV=test php85 vendor/bin/phpunit
 
 ## Statut d'avancement
 
-*Mis à jour le 20 novembre 2026. Décisions du développeur : PHP-CS-Fixer accepté ; client HTTP unifié sur `symfony/http-client` ; retry d'incident mis en file avec visualisation. Ordre retenu : tests d'abord (9.D), puis 9.A, 9.C (horloge, exceptions), 9.B (doublons, repositories, Voters), et en dernier le client HTTP et le déplacement du réseau hors du domaine.*
+*Mis à jour le 9 décembre 2026 (lot validé). Décisions du développeur : PHP-CS-Fixer accepté ; client HTTP unifié sur `symfony/http-client` ; retry d'incident mis en file avec visualisation. Ordre retenu : tests d'abord (9.D), puis 9.A, 9.C (horloge, exceptions), 9.B (doublons, repositories, Voters), et en dernier le client HTTP et le déplacement du réseau hors du domaine.*
 
-### 9.D Trous de couverture : traité (en attente de validation)
+### 9.D Trous de couverture : traité et validé
 
 | Élément | Tests ajoutés |
 |---|---|
@@ -102,7 +102,7 @@ Socle ajouté : `tests/Support/RollbackKernelTestCase.php` (transaction annulée
 - **Résultat :** 0 ligne de plus de 200 caractères dans `src/` (109 avant) ; `php-cs-fixer fix --dry-run` sans écart ; 275 tests et PHPStan inchangés.
 - **CI :** étape « Check code style with PHP-CS-Fixer » ajoutée au job `php` (clôt le point 6.5 du lot 6).
 
-### 9.B Contrôleurs et couches : appliqué (en attente de validation)
+### 9.B Contrôleurs et couches : appliqué et validé
 
 | Constat | Résultat |
 |---|---|
@@ -116,13 +116,15 @@ Socle ajouté : `tests/Support/RollbackKernelTestCase.php` (transaction annulée
 
 Corrections au passage : la jauge « messages en attente » de l'administration comptait la file `default` alors que la file réelle s'appelle `async` en production (elle comptait donc toujours 0) ; elle compte maintenant tout ce qui n'est pas en échec, comme `/healthz`. Les quotas d'abonnements par compte passent d'une requête par compte à une seule.
 
-**Non fait :** les contrôleurs `AdminController` (gestion des comptes), `PreferenceController` et `SecurityController` gardent de la logique métier (appels `getRepository()` et règles dans les actions) ; seule l'extraction des requêtes est faite. Les `Application/**` utilisent encore `getRepository()` en interne.
+**Repris le 9 décembre 2026 (lot 14) :** la gestion des comptes (`UserAccountAdministration`, `AccountRegistration`, `CredentialPolicy`, `FeedAdministration`) est extraite des contrôleurs ; des repositories typés sont injectés, et il ne reste plus aucun `getRepository()` dans `src/` (ni contrôleurs, ni `Application/**`).
 
-### 9.C Clients HTTP, erreurs, horloge : appliqué (en attente de validation)
+### 9.C Clients HTTP, erreurs, horloge : appliqué et validé
 
 - **Client HTTP unifié sur `symfony/http-client`** : `Infrastructure/Http/SafeHttpClient` (validation de chaque saut, **adresse épinglée** via l'option `resolve`, redirections suivies à la main et revalidées, proxys ignorés, corps plafonné pendant le téléchargement après décompression, schémas et IPv4 restreignables). `FeedFetcher`, `DiscoveryFetcher`, `FeedImageFetcher` et `MastodonHttpClient` ne contiennent plus de cURL (0 `curl_init` dans `src/`). Les garde-fous SSRF du lot 3 sont conservés (`UrlSafetyValidator`, avec résolveur de noms injectable pour les tests).
 - **Tests sans réseau** : `MockHttpClient` couvre l'épinglage, les redirections, les limites de taille, les erreurs de transport, les validateurs conditionnels et le 304 (`SafeHttpClientTest`, `FetchersTest`). Vérification réelle faite une fois en local : flux Atom public (200 puis 304 conditionnel), page HTML, refus de `127.0.0.1`, `169.254.169.254` et `localhost`, 404.
 - **Exceptions typées** : interface `TranslatableException` (clé et paramètres), classes `SubscriptionLimitReached`, `AlreadySubscribed`, `CategoryAlreadyExists`, `InvalidFeedAddress`, `InvalidOpmlFile`, `AccountStillActive`, `ArticleInaccessible`, `UserInputError`, `BusinessRuleViolation`, `DiscoveryFailed`, et côté réseau `HttpFetchFailed` avec `HttpFailure`. Elles étendent les exceptions SPL d'origine, donc les `catch` existants restent valides. `IncidentMessage::describeError()` décrit une panne d'après son type avant de retomber sur le texte. Un test vérifie que chaque clé est traduite en anglais et en allemand.
-- **Horloge** : `Clock` injecté dans `CollectFeed`, `CollectFeedHandler`, `ArticleStateService`, `MarkSubscriptionRead`, `UserExport`, `CollectFeedsCommand`, `FeedSyncRunService`, `AdminStatistics` ; `Feed::recordSuccess()` et `ArticleState::markRead()` acceptent l'heure. **Non fait :** les entités gardent `new \DateTimeImmutable()` dans leurs constructeurs et plusieurs mutateurs.
-- **Non fait :** une soixantaine d'exceptions techniques (configuration, invariants, `Unable to ...`) restent des `\RuntimeException` ou `\InvalidArgumentException` génériques ; `catch (\Throwable)` n'a pas été limité à la journalisation partout.
+- **Horloge** : `Clock` injecté dans `CollectFeed`, `CollectFeedHandler`, `ArticleStateService`, `MarkSubscriptionRead`, `UserExport`, `CollectFeedsCommand`, `FeedSyncRunService`, `AdminStatistics` ; `Feed::recordSuccess()` et `ArticleState::markRead()` acceptent l'heure. **Repris le 9 décembre 2026 :** les entités reçoivent l'heure en paramètre facultatif (`?\DateTimeImmutable $now = null`, repli sur l'heure courante) : `Subscription`, `FeedIncident` (constructeur, `report`, `acknowledge`), `User` (constructeur, `disable`), `PushExpiredNotice`, `Article`, `Feed`, `ArticleState`, `SavedFilter`, `MastodonAccount`, `PushSubscription::recordResult`. Les services qui créent ou modifient ces entités passent l'heure de leur `Clock` : `CollectFeed`, `CollectFeedHandler`, `ArticleStateService`, `SubscribeToFeed`, `UserAccountAdministration`, `AccountRegistration`, `CreateInitialAdministrator`, `FeedAdministration`, `PushDelivery`, `SendNotificationDigests`. Test `EntityClockTest`. Les points d'entrée HTTP/console (`CreateUserCommand`, `SavedFilterController`, tests push d'administration) et `MastodonOAuthService` gardent le repli sur l'heure courante.
+- **Repris le 9 décembre 2026 :** nouvelles exceptions typées, **filles des mêmes classes SPL** (les `catch` existants restent valides) : `UnsafeUrl` (`UrlSafetyValidator`, `SafeHttpClient`), `FeedRequestFailed` (statut HTTP d'un flux), `ImageUnavailable` (relais d'images), `MastodonUnavailable` (client et connexion OAuth Mastodon), `InvalidStoredToken` (jeton chiffré illisible), `InvalidConfiguration` (variables `ZUNAFLUX_*` invalides). **Les 49 `throw` génériques d'origine sont ramenés à 25, tous des garde-fous d'invariants** (tailles de lot, durées de rétention, entités, XML invalide, verrou de création de flux, `LogicException` de la route de déconnexion) : une erreur de programmation ou de configuration y reste une erreur SPL, sans clé de traduction.
+- **`catch (\Throwable)` :** les trois lectures de corps JSON (`PushSubscriptionController` ×2, `AdminPushTestController`) n'attrapent plus que `JsonException` ; les trois captures qui avalaient l'erreur en silence journalisent maintenant la classe de l'exception (jamais le message : un transport peut y mettre des identifiants) : `ContactController`, `FeedDiscoveryController`, `DiscoverFeedHandler`. Restent volontairement larges : bornes de tâche (collecte, relais, envoi de notifications, bilans de santé), tous journalisés ou documentés.
 
+**Lot validé par le développeur le 9 décembre 2026** (validation Linux : PHPUnit complet, PHPStan, PHP-CS-Fixer). Lot fermé.

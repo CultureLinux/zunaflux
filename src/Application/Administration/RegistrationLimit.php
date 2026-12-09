@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Administration;
 
+use App\Application\Exception\InvalidConfiguration;
 use Doctrine\DBAL\Connection;
 
 final readonly class RegistrationLimit
@@ -23,7 +24,7 @@ final readonly class RegistrationLimit
             || (int) $this->registrationLimitEnv > 2147483647
             || (string) (int) $this->registrationLimitEnv !== $this->registrationLimitEnv
         ) {
-            throw new \InvalidArgumentException('ZUNAFLUX_MAX_ACCOUNTS doit être un entier positif ou vide.');
+            throw new InvalidConfiguration('ZUNAFLUX_MAX_ACCOUNTS doit être un entier positif ou vide.');
         }
 
         return (int) $this->registrationLimitEnv;

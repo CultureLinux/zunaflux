@@ -20,7 +20,7 @@ final readonly class FeedFetcher implements FeedFetcherInterface
 
     /**
      * @throws \InvalidArgumentException                                  when an address is refused by the safety policy
-     * @throws \App\Infrastructure\Http\HttpFetchFailed|\RuntimeException on transport errors and unexpected statuses
+     * @throws \App\Infrastructure\Http\HttpFetchFailed|FeedRequestFailed on transport errors and unexpected statuses
      */
     public function fetch(string $url, ?string $etag = null, ?string $lastModified = null): FetchedFeed
     {
@@ -36,7 +36,7 @@ final readonly class FeedFetcher implements FeedFetcherInterface
             throw new FeedGone();
         }
         if (!in_array($response->status, [200, 304], true)) {
-            throw new \RuntimeException('Feed request returned HTTP '.$response->status.'.');
+            throw new FeedRequestFailed($response->status);
         }
 
         return new FetchedFeed(

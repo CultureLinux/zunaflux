@@ -54,3 +54,15 @@ test('network failures are translated but aborts are re-thrown untouched', async
     const aborted = load(async () => { const error = new Error('aborted'); error.name = 'AbortError'; throw error; });
     await assert.rejects(aborted.fetchJson('/x'), { name: 'AbortError' });
 });
+
+test('an error answer keeps its JSON body so that callers can read a machine-readable reason', async () => {
+    const { fetchJson, ApiError } = load(async () => response({ ok: false, status: 422, body: { error: 'Site refusé.', reason: 'site_forbidden' } }));
+    const failure = await fetchJson('/discovery').catch((error) => error);
+    assert.ok(failure instanceof ApiError);
+    assert.equal(failure.status, 422);
+    assert.equal(failure.message, 'Site refusé.');
+    assert.deepEqual(failure.data, { error: 'Site refusé.', reason: 'site_forbidden' });
+
+    const html = load(async () => response({ ok: false, status: 502, type: 'text/html', body: '<html>' }));
+    assert.equal((await html.fetchJson('/discovery').catch((error) => error)).data, null);
+});

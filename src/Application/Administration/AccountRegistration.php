@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Application\Administration;
 
 use App\Application\Exception\AccountAlreadyExists;
+use App\Application\Time\Clock;
+use App\Application\Time\SystemClock;
 use App\Entity\User;
 use App\Repository\UserRepository;
 use Doctrine\ORM\EntityManagerInterface;
@@ -18,6 +20,7 @@ final readonly class AccountRegistration
         private UserRepository $users,
         private UserPasswordHasherInterface $hasher,
         private RegistrationLimit $registrationLimit,
+        private Clock $clock = new SystemClock(),
     ) {
     }
 
@@ -28,7 +31,7 @@ final readonly class AccountRegistration
      */
     public function register(string $email, string $password): bool
     {
-        $user = new User($email);
+        $user = new User($email, $this->clock->now());
         if (null !== $this->users->findOneBy(['emailNormalized' => $user->getUserIdentifier()])) {
             throw new AccountAlreadyExists();
         }

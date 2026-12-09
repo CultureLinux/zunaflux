@@ -54,22 +54,17 @@ Les tests `tests/Container/*workflow*.sh` vérifient la structure des workflows.
 
 ## Statut d'avancement
 
-*Mis à jour le 20 novembre 2026. Tests PHP et `tests/Container/*workflow*.sh` exécutés en local ; **le workflow GitHub Actions n'a pas été exécuté** (première vraie exécution : au prochain push ou à la prochaine pull request). En attente du retour de validation du développeur.*
+*Mis à jour le 9 décembre 2026. Le workflow a tourné sur GitHub Actions : tous les jobs étaient verts sur le dernier push validé, sauf l'étape ShellCheck, volontairement informative (voir 6.8).*
 
 | ID | État | Note |
 |---|---|---|
-| 6.1 | Partiel | PHPStan analyse `src/` (niveau 6) **sans baseline** : les 41 erreurs initiales sont corrigées (voir ci-dessous), en CI avec 1 Go de mémoire. **Non fait :** montée de niveau, `phpstan-symfony` et `phpstan-doctrine` (nouvelles dépendances à valider). |
-| 6.2 | Partiel | `composer audit --locked` ajouté au job `php` (aucune vulnérabilité trouvée en local). **Non fait :** scan d'image Trivy/Grype, SBOM, provenance. |
-| 6.3 | **Non traité** | Épinglage des actions par SHA et `environment: production` : demande de résoudre les SHA (réseau) et de créer l'environnement GitHub. |
-| 6.4 | Appliqué | `.github/dependabot.yml` : composer, npm, docker, github-actions, hebdomadaire, mises à jour mineures groupées. À activer côté dépôt GitHub. |
-| 6.5 | Appliqué | PHP-CS-Fixer ajouté (accepté le 20 novembre 2026) avec une étape de contrôle en CI, après le reformatage du lot 9.A. |
-| 6.6 | **Non traité** | `doctrine:schema:validate` échoue encore (dérive, voir 4.6) : l'ajouter à la CI la casserait. |
-| 6.7 | Appliqué | Cache Composer (clé `composer.lock`) ; `develop` ajouté aux branches de `push`. |
-| 6.8 | **Non traité** | `shellcheck` en CI : outil absent ici, non testable ; les scripts pourraient déclencher des alertes à traiter d'abord. |
+| 6.1 | Appliqué | PHPStan niveau 8 sur `src/` avec `phpstan-symfony` et `phpstan-doctrine`, sans baseline ni `ignoreErrors` (lot 14). |
+| 6.2 | Appliqué | `composer audit --locked` dans le job `php` ; scan Trivy (HIGH/CRITICAL corrigeables) dans `docker-build`, SBOM et provenance dans `publish-image.yml` (lot 11). Le scan a été vert après l'ajout de `apt-get upgrade` dans `php-base` (9 décembre 2026). |
+| 6.3 | Appliqué | Les 19 `uses:` externes de `ci.yml` et `publish-image.yml` sont épinglés par SHA de commit, la version restant en commentaire (`# v7`) pour que Dependabot (`github-actions`) continue de proposer les montées. SHA résolus via l'API publique GitHub ; les deux tags annotés (`trivy-action`, `setup-php`) ont été déréférencés vers leur commit. `tests/Container/workflow-config.sh` refuse désormais toute action non épinglée. `build-and-push` porte `environment: production`. **À faire côté GitHub :** les relecteurs requis se règlent dans Settings → Environments → `production` ; sans cela l'environnement est créé sans protection et ne bloque rien. |
+| 6.4 | Appliqué | `.github/dependabot.yml` : composer, npm, docker, docker-compose, github-actions. |
+| 6.5 | Appliqué | PHP-CS-Fixer en `--dry-run` dans le job `php`. |
+| 6.6 | Appliqué | `doctrine:schema:validate` après les migrations de test en CI (lot 12/14). |
+| 6.7 | Appliqué | Cache Composer (clé `composer.lock`) ; `develop` dans les branches de `push`. |
+| 6.8 | Partiel | ShellCheck tourne en CI (`--severity=warning`) mais reste **informatif** (`continue-on-error: true`) : la dernière exécution l'a terminé en code 123, donc il y a des alertes dans les scripts existants. Je n'ai pas pu les lire (journaux GitHub privés, ShellCheck absent de cette machine). Pour fermer le point : lancer `git ls-files '*.sh' | xargs shellcheck --severity=warning` localement, corriger les alertes, puis retirer `continue-on-error`. |
 
-**Traitement des 41 erreurs initiales du niveau 6 :**
-- 7 types manquants (`array<…>`) corrigés par des annotations.
-- `AdminController` : comparaison toujours vraie supprimée ; `SubscriptionController` : `??` inutile retiré ; `UserExport` : `getRepository()` appelé directement (classe littérale) au lieu d'une fonction anonyme ; `createUser` recevait un `$logger` absent (bug que j'avais introduit au lot 3, corrigé, test `AdminUserCreationTest`).
-- 30 erreurs sur les entités Doctrine (`property.onlyWritten`, `property.unused`, `property.unusedType`) : exemption **limitée à `src/Entity/*`** dans `phpstan.neon.dist`, car Doctrine lit et écrit ces propriétés par réflexion. À supprimer si `phpstan-doctrine` est adopté. Ce n'est pas une correction mais un choix de configuration : à confirmer.
-
-**Suite (20 novembre 2026) :** le scan d'image, le SBOM et la provenance (6.2) sont traités par le [lot 11](lot-11-exploitation-docker.md). 6.3 est écarté.
+**Traitement des 41 erreurs initiales du niveau 6 :** voir l'historique du lot ; l'exemption `src/Entity/*` a été retirée par `phpstan-doctrine` (lot 14).

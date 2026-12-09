@@ -2,10 +2,14 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { installReadingApi, jsonResponse } = require('../Support/reading-api.cjs');
+
+const readSource = () => fs.readFileSync('assets/controllers/mastodon-share.js', 'utf8').replace(/^import .*\n/gm, '');
 
 const loadComposer = () => {
     const context = { window: { addEventListener: () => {} }, document: { querySelector: () => null }, URL };
-    vm.runInNewContext(fs.readFileSync('assets/controllers/mastodon-share.js', 'utf8') + '\nthis.defaultMastodonStatus = defaultMastodonStatus; this.hasDirectRecipient = hasDirectRecipient; this.mastodonPublicationError = mastodonPublicationError;', context);
+    installReadingApi(context);
+    vm.runInContext(readSource() + '\nthis.defaultMastodonStatus = defaultMastodonStatus; this.hasDirectRecipient = hasDirectRecipient;', context);
     return context;
 };
 
@@ -23,16 +27,7 @@ test('direct visibility requires a Mastodon recipient mention before submission'
     assert.equal(composer.hasDirectRecipient('Bonjour'), false);
 });
 
-test('a redirected Mastodon publication request tells the user to reconnect', () => {
-    const composer = loadComposer();
-
-    assert.equal(
-        composer.mastodonPublicationError({ redirected: true, url: 'https://zunaflux.example/login', status: 200 }, {}),
-        'Votre session a expiré. Reconnectez-vous puis réessayez.',
-    );
-});
-
-test('a successful Mastodon publication hides the publish button', async () => {
+const openShareDialog = (fetch) => {
     const listeners = {};
     const createElement = (attributes = {}) => ({
         ...attributes,
@@ -72,26 +67,31 @@ test('a successful Mastodon publication hides the publish button', async () => {
         window: { addEventListener: (event, callback) => { windowListeners[event] = callback; } },
         document: { querySelector: () => dialog },
         URL,
-        fetch: async () => ({ ok: true, json: async () => ({ url: 'https://mastodon.example/@reader/123' }) }),
+        fetch,
     };
-    vm.runInNewContext(fs.readFileSync('assets/controllers/mastodon-share.js', 'utf8'), context);
+    installReadingApi(context);
+    vm.runInContext(readSource(), context);
 
     windowListeners['zunaflux:mastodon-share']({ detail: { id: 42, title: 'Une lecture', url: 'https://example.test', mastodonCsrfToken: 'token' } });
+
+    return { listeners, error, success, submit, context };
+};
+
+test('a successful Mastodon publication hides the publish button', async () => {
+    const { listeners, success, submit } = openShareDialog(async () => jsonResponse({ url: 'https://mastodon.example/@reader/123' }));
     await listeners.submit({ preventDefault: () => {} });
 
     assert.equal(success.hidden, false);
     assert.equal(submit.hidden, true);
 });
 
-test('the share dialog exposes editable status, visibility choices and inline feedback', () => {
-    const template = fs.readFileSync('templates/article/_mastodon_share_dialog.html.twig', 'utf8');
+test('the server error is shown as is, and an expired session is explained instead of a parse error', async () => {
+    const refused = openShareDialog(async () => jsonResponse({ error: 'Quota atteint.' }, { ok: false, status: 429 }));
+    await refused.listeners.submit({ preventDefault: () => {} });
+    assert.equal(refused.error.textContent, 'Quota atteint.');
+    assert.equal(refused.success.hidden, true);
 
-    assert.match(template, /data-mastodon-share-status/);
-    assert.match(template, /data-mastodon-share-visibility/);
-    assert.match(template, /value="public" selected/);
-    assert.match(template, /value="unlisted"/);
-    assert.match(template, /value="private"/);
-    assert.match(template, /value="direct"/);
-    assert.match(template, /data-mastodon-share-error/);
-    assert.match(template, /data-mastodon-share-success/);
+    const expired = openShareDialog(async () => ({ ok: true, status: 200, redirected: true, url: 'https://zunaflux.test/login', headers: { get: () => 'text/html' }, json: async () => { throw new SyntaxError('Unexpected token <'); } }));
+    await expired.listeners.submit({ preventDefault: () => {} });
+    assert.equal(expired.error.textContent, 'Votre session a expiré. Reconnectez-vous puis réessayez.');
 });

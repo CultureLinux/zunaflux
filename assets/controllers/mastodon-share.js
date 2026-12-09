@@ -1,3 +1,4 @@
+import { sendJson } from '../reading/api.js';
 const t = (key, params = {}) => (typeof window !== 'undefined' && window.zunaflux?.t ? window.zunaflux.t(key, params) : Object.entries(params).reduce((text, [name, value]) => text.replace(`%${name}%`, String(value)), key));
 
 const defaultMastodonStatus = (article) => {
@@ -11,14 +12,6 @@ const defaultMastodonStatus = (article) => {
 };
 
 const hasDirectRecipient = (status) => /@[\p{L}\p{N}_.-]+(?:@[\p{L}\p{N}.-]+)?/u.test(status);
-
-const mastodonPublicationError = (response, payload) => {
-    if (response.redirected && new URL(response.url).pathname === '/login') {
-        return t('Votre session a expiré. Reconnectez-vous puis réessayez.');
-    }
-
-    return payload.error || t('La publication Mastodon a échoué.');
-};
 
 const dialog = document.querySelector('[data-mastodon-share-dialog]');
 
@@ -65,13 +58,9 @@ if (dialog) {
         }
         setPending(true); setError(''); success.hidden = true;
         try {
-            const response = await fetch(`/api/articles/${encodeURIComponent(article.id)}/mastodon-status`, {
-                method: 'POST',
-                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-Token': article.mastodonCsrfToken },
-                body: JSON.stringify({ status: status.value, visibility: visibility.value }),
-            });
-            const payload = await response.json().catch(() => ({}));
-            if (!response.ok || typeof payload.url !== 'string') throw new Error(mastodonPublicationError(response, payload));
+            // sendJson turns an expired session, a non-JSON answer or an API error into a message that is safe to show.
+            const payload = await sendJson(`/api/articles/${encodeURIComponent(article.id)}/mastodon-status`, 'POST', { status: status.value, visibility: visibility.value }, article.mastodonCsrfToken, { fallbackMessage: t('La publication Mastodon a échoué.') });
+            if (typeof payload.url !== 'string') throw new Error(t('La publication Mastodon a échoué.'));
             const url = new URL(payload.url);
             if (!['http:', 'https:'].includes(url.protocol)) throw new Error(t('Mastodon a renvoyé une URL invalide.'));
             link.href = url.href; success.hidden = false; submit.hidden = true;

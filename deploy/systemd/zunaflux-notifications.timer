@@ -1,0 +1,9 @@
+[Unit]
+Description=Zunaflux notification delivery every minute
+
+[Timer]
+OnCalendar=minutely
+Persistent=true
+
+[Install]
+WantedBy=timers.target

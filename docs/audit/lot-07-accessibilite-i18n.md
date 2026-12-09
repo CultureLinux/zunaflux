@@ -59,20 +59,21 @@ Les tests Playwright nécessitent Node 24 et une base de test dédiée (voir `te
 
 ## Statut d'avancement
 
-*Mis à jour le 20 novembre 2026. Tests PHP et JavaScript exécutés en local ; **Playwright, axe et le rendu visuel (CSS reconstruit par Tailwind) non exécutés**. Aucune vérification avec un lecteur d'écran. En attente du retour de validation du développeur.*
+*Mis à jour le 9 décembre 2026. Les points laissés ouverts le 20 novembre ont été repris par le [lot 13](lot-13-front-accessibilite-pwa.md) (7.2, 7.6, 7.7, 7.9, 7.10, 7.12) et par la présente reprise (7.3, 7.4). PHPUnit (392 tests), tests JavaScript, PHPStan, PHP-CS-Fixer et `lint:twig` exécutés en local. **Playwright/axe (`npm run test:browser`, Node 24, base dédiée) et un lecteur d'écran non exécutés** : c'est ce qui garde le lot « non validé ».*
 
 | ID | État | Note |
 |---|---|---|
-| 7.1 | Appliqué | `--muted` clair `#64748B` → `#56657A` : 3,99:1 → 4,97:1 sur `#ECEBE6` (calculé, pas mesuré dans un navigateur). |
-| 7.2 | **Non traité** | Focus perdu à la fermeture d'un article (JS, à tester dans un navigateur). |
-| 7.3 | Appliqué (à valider en navigateur) | Templates : tous les textes et attributs visibles passent par `|trans`. JavaScript : mécanisme commun `window.zunaflux.t()` (`assets/i18n.js` + `templates/_js_messages.html.twig`) utilisé par `article-list.js`, `mastodon-share.js`, `zen.js` et `toast.js` ; `push.js` avait déjà `data-messages`. Réponses JSON d'erreur et messages flash traduits côté PHP. Tests `SourceTranslationKeysTest` et `EnglishInterfaceTest`. **Reste en français :** messages CLI/exploitation, `public/sw.js` (texte de repli de notification), le sélecteur CSS sur `aria-label="À propos"` (app.css:42), le texte de l'archive d'export. |
-| 7.4 | Appliqué | Clés manquantes ajoutées en anglais et en allemand (17 au départ, puis ~170 après la chasse aux chaînes en dur) ; `debug:translation --only-missing` est vide pour `en` et `de`. Nouveau test `TemplateTranslationKeysTest` (507 usages littéraux analysés). Les 117 clés « inutilisées » n'ont pas été revues. |
-| 7.5 | Appliqué | `aria-live` retiré de la liste ; région `sr-only` « N articles chargés » alimentée par `article-list.js`. |
-| 7.6 | Partiel | Les erreurs restent jusqu'à fermeture, pause au survol et au focus, plus de `role` en double (le conteneur `aria-live` reste l'unique annonce). Tests `toast.test.cjs`. Les erreurs sont désormais annoncées en mode poli. |
-| 7.7 | Partiel | Accent par défaut `#4A6A99` (4,61:1 sur `--surface-muted`) ; nouveau jeton `--input-border` (`#76879B` clair, 3,68:1 ; `#6B7C93` sombre, 3,85:1) appliqué aux champs par une règle hors couche. Les 10 accents au choix n'ont pas été recalculés. |
-| 7.8 | Appliqué | Lien d'évitement `.skip-link` et `id="main"` (avec `tabindex="-1"`) sur les 14 `<main>`. |
-| 7.9 | **Non traité** | Raccourcis clavier (`j`/`k`/`s`, documentation, éléments défilants). |
-| 7.10 | **Non traité** | Aide du mode zen non modale. |
+| 7.1 | Appliqué | `--muted` clair `#64748B` → `#56657A` : 3,99:1 → 4,97:1 sur `#ECEBE6` (calculé). |
+| 7.2 | Appliqué (lot 13) | Le focus revient à la ligne de l'article ou à la suivante après fermeture. À confirmer en navigateur. |
+| 7.3 | Appliqué | Templates et JavaScript traduits (`window.zunaflux.t()`, `data-messages`), réponses JSON et messages flash traduits côté PHP. Restes traités le 9 décembre : le lien « À propos » est ciblé par la classe `.site-header-about` (plus de sélecteur sur `aria-label="À propos"`, qui ne marchait qu'en français) ; le texte de repli des notifications du service worker suit la langue du navigateur (fr/en/de, anglais par défaut ; le serveur envoie normalement un texte localisé), test dans `service-worker.test.cjs` ; le `README.txt` de l'archive d'export est traduit selon la langue de l'interface (clés en/de ajoutées, test `testTheArchiveReadmeFollowsTheInterfaceLanguage`). Restent en français par choix : messages de la console et d'exploitation. |
+| 7.4 | Appliqué | `debug:translation en|de --only-missing` est vide pour le domaine `messages` ; tests `TemplateTranslationKeysTest` et `SourceTranslationKeysTest`. **Les ~117 clés « inutilisées » ont été examinées et conservées :** elles sont employées dynamiquement (messages flash et erreurs traduits à l'affichage, `IncidentMessage`, libellés de gabarits passés en variables, catégories du dossier de flux). Le détecteur de Symfony ne les voit pas ; les supprimer casserait des traductions. |
+| 7.5 | Appliqué | `aria-live` retiré de la liste ; région `sr-only` « N articles chargés ». |
+| 7.6 | Appliqué (lot 13) | Erreurs conservées jusqu'à fermeture, pause au survol et au focus, `role="alert"` pour les erreurs seulement, `role="status"` sinon. Tests `toast.test.cjs`. |
+| 7.7 | Appliqué (lot 13) | Accent par défaut `#4A6A99`, jeton `--input-border` ; test `accent-contrast.test.cjs` sur les accents au choix. |
+| 7.8 | Appliqué | Lien d'évitement `.skip-link` et `id="main"` sur les `<main>`. |
+| 7.9 | Appliqué (lot 13) | Raccourcis `j`/`k`/flèches, `?` ouvre l'aide ; ignorés quand un dialogue est ouvert. |
+| 7.10 | Appliqué (lot 13) | Aide des raccourcis dans un `<dialog>` modal. |
 | 7.11 | Appliqué | `<h1>` `sr-only` sur mobile. |
-| 7.12 | Partiel | `aria-live` imbriqué retiré des compteurs zen du bouton. **Non fait :** `aria-pressed` du bouton « enregistrer » du mode zen. |
+| 7.12 | Appliqué (lot 13) | `aria-live` imbriqué retiré ; le bouton « enregistrer » du mode zen est une vraie bascule (`aria-pressed` mis à jour avec l'état). |
 
+**Reste pour fermer le lot (hors code) :** `npm run test:browser` (axe, focus, mode zen) et un passage au lecteur d'écran.

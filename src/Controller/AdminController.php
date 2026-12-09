@@ -29,6 +29,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authentication\Token\SwitchUserToken;
 use Symfony\Component\Uid\Uuid;
@@ -45,7 +46,7 @@ final class AdminController extends AbstractController
     ) {
     }
 
-    #[Route('/admin/feeds/{id}/delete', name: 'app_admin_feed_delete', methods: ['POST'])]
+    #[Route('/admin/feeds/{id}/delete', name: 'app_admin_feed_delete', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function deleteFeed(string $id, Request $r, FeedAdministration $feedAdministration): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
@@ -151,7 +152,7 @@ final class AdminController extends AbstractController
         return $this->redirectToRoute('app_admin', status: Response::HTTP_SEE_OTHER);
     }
 
-    #[Route('/admin/incidents/{id}/retry', name: 'app_admin_incident_retry', methods: ['POST'])]
+    #[Route('/admin/incidents/{id}/retry', name: 'app_admin_incident_retry', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function retry(
         string $id,
         Request $r,
@@ -183,7 +184,7 @@ final class AdminController extends AbstractController
         return $this->redirectToRoute('app_admin');
     }
 
-    #[Route('/admin/users/{id}', name: 'app_admin_user_update', methods: ['POST'])]
+    #[Route('/admin/users/{id}', name: 'app_admin_user_update', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function update(string $id, Request $r, UserAccountAdministration $accounts): Response
     {
         try {
@@ -211,7 +212,7 @@ final class AdminController extends AbstractController
      * Impersonation is decided here, after the CSRF check, and never by a query parameter:
      * a link must not be able to switch an administrator into another account.
      */
-    #[Route('/admin/users/{id}/impersonate', name: 'app_admin_user_impersonate', methods: ['POST'])]
+    #[Route('/admin/users/{id}/impersonate', name: 'app_admin_user_impersonate', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function impersonate(string $id, Request $r, TokenStorageInterface $tokens): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
@@ -272,7 +273,7 @@ final class AdminController extends AbstractController
         return $this->redirectToRoute('app_admin');
     }
 
-    #[Route('/admin/incidents/{id}/acknowledge', name: 'app_admin_incident_acknowledge', methods: ['POST'])]
+    #[Route('/admin/incidents/{id}/acknowledge', name: 'app_admin_incident_acknowledge', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function acknowledge(string $id, Request $r, FeedAdministration $feedAdministration): Response
     {
         try {
@@ -291,7 +292,7 @@ final class AdminController extends AbstractController
         return $this->redirectToRoute('app_admin');
     }
 
-    #[Route('/admin/users/{id}/delete', name: 'app_admin_user_delete', methods: ['POST'])]
+    #[Route('/admin/users/{id}/delete', name: 'app_admin_user_delete', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function delete(string $id, Request $r, DeleteUserAccount $deletion): Response
     {
         try {
