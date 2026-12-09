@@ -18,6 +18,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Uid\Uuid;
 
 final class PushDeviceController extends AbstractController
@@ -28,7 +29,7 @@ final class PushDeviceController extends AbstractController
     ) {
     }
 
-    #[Route('/preferences/push-device/{id}/{action}', name: 'app_push_device_action', requirements: ['action' => 'test|delete'], methods: ['POST'])]
+    #[Route('/preferences/push-device/{id}/{action}', name: 'app_push_device_action', requirements: ['id' => Requirement::UUID, 'action' => 'test|delete'], methods: ['POST'])]
     public function device(
         string $id,
         string $action,
@@ -85,7 +86,7 @@ final class PushDeviceController extends AbstractController
         return $this->redirectToRoute('app_preferences');
     }
 
-    #[Route('/preferences/push-expired/{id}/dismiss', name: 'app_push_notice_dismiss', methods: ['POST'])]
+    #[Route('/preferences/push-expired/{id}/dismiss', name: 'app_push_notice_dismiss', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function dismiss(string $id, Request $request, EntityManagerInterface $em): Response
     {
         $user = $this->getUser();

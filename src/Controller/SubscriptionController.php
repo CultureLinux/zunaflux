@@ -22,6 +22,7 @@ use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -144,7 +145,7 @@ final class SubscriptionController extends AbstractController
         return $this->json(['runId' => (string) $syncRuns->start($feeds)], Response::HTTP_ACCEPTED);
     }
 
-    #[Route('/subscriptions/refresh/{runId}', name: 'app_subscriptions_refresh_status', methods: ['GET'])]
+    #[Route('/subscriptions/refresh/{runId}', name: 'app_subscriptions_refresh_status', methods: ['GET'], requirements: ['runId' => Requirement::UUID])]
     public function refreshAllStatus(string $runId, FeedSyncRunService $syncRuns): Response
     {
         $user = $this->currentUser();
@@ -152,7 +153,7 @@ final class SubscriptionController extends AbstractController
         return $this->syncStatus($syncRuns->entries($this->runId($runId), user: $user->getId()));
     }
 
-    #[Route('/subscriptions/{id}/category', name: 'app_subscription_move', methods: ['POST'])]
+    #[Route('/subscriptions/{id}/category', name: 'app_subscription_move', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function moveCategory(string $id, Request $request, EntityManagerInterface $entityManager): RedirectResponse
     {
         $subscription = $this->ownedSubscription($id, $this->subscriptions);
@@ -178,7 +179,7 @@ final class SubscriptionController extends AbstractController
         return $this->redirectToRoute('app_subscriptions', status: Response::HTTP_SEE_OTHER);
     }
 
-    #[Route('/subscriptions/{id}/refresh', name: 'app_subscription_refresh_start', methods: ['POST'])]
+    #[Route('/subscriptions/{id}/refresh', name: 'app_subscription_refresh_start', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function refresh(
         string $id,
         Request $request,
@@ -193,7 +194,7 @@ final class SubscriptionController extends AbstractController
         return $this->json(['runId' => (string) $syncRuns->start([$subscription->getFeed()->getId()])], Response::HTTP_ACCEPTED);
     }
 
-    #[Route('/subscriptions/{id}/refresh/{runId}', name: 'app_subscription_refresh_status', methods: ['GET'])]
+    #[Route('/subscriptions/{id}/refresh/{runId}', name: 'app_subscription_refresh_status', methods: ['GET'], requirements: ['id' => Requirement::UUID, 'runId' => Requirement::UUID])]
     public function refreshStatus(
         string $id,
         string $runId,
@@ -208,7 +209,7 @@ final class SubscriptionController extends AbstractController
         return $this->syncStatus($rows);
     }
 
-    #[Route('/categories/{id}/refresh', name: 'app_category_refresh_start', methods: ['POST'])]
+    #[Route('/categories/{id}/refresh', name: 'app_category_refresh_start', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function refreshCategory(
         string $id,
         Request $request,
@@ -227,7 +228,7 @@ final class SubscriptionController extends AbstractController
         return $this->json(['runId' => (string) $syncRuns->start($feeds)], Response::HTTP_ACCEPTED);
     }
 
-    #[Route('/categories/{id}/refresh/{runId}', name: 'app_category_refresh_status', methods: ['GET'])]
+    #[Route('/categories/{id}/refresh/{runId}', name: 'app_category_refresh_status', methods: ['GET'], requirements: ['id' => Requirement::UUID, 'runId' => Requirement::UUID])]
     public function refreshCategoryStatus(
         string $id,
         string $runId,
@@ -238,7 +239,7 @@ final class SubscriptionController extends AbstractController
         return $this->syncStatus($syncRuns->entries($this->runId($runId), user: $this->currentUser()->getId(), category: $category->getId()));
     }
 
-    #[Route('/subscriptions/{id}/update', name: 'app_subscription_update', methods: ['POST'])]
+    #[Route('/subscriptions/{id}/update', name: 'app_subscription_update', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function update(
         string $id,
         Request $request,
@@ -274,7 +275,7 @@ final class SubscriptionController extends AbstractController
         return $this->redirectToRoute('app_subscriptions', status: Response::HTTP_SEE_OTHER);
     }
 
-    #[Route('/subscriptions/{id}/delete', name: 'app_subscription_delete', methods: ['POST'])]
+    #[Route('/subscriptions/{id}/delete', name: 'app_subscription_delete', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function delete(
         string $id,
         Request $request,
@@ -290,7 +291,7 @@ final class SubscriptionController extends AbstractController
         return $this->redirectToRoute('app_subscriptions', status: Response::HTTP_SEE_OTHER);
     }
 
-    #[Route('/categories/{id}/update', name: 'app_category_update', methods: ['POST'])]
+    #[Route('/categories/{id}/update', name: 'app_category_update', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function updateCategory(string $id, Request $request, EntityManagerInterface $entityManager): RedirectResponse
     {
         $user = $this->currentUser();
@@ -321,7 +322,7 @@ final class SubscriptionController extends AbstractController
         return $this->redirectToRoute('app_subscriptions', status: Response::HTTP_SEE_OTHER);
     }
 
-    #[Route('/categories/{id}/delete', name: 'app_category_delete', methods: ['POST'])]
+    #[Route('/categories/{id}/delete', name: 'app_category_delete', methods: ['POST'], requirements: ['id' => Requirement::UUID])]
     public function deleteCategory(
         string $id,
         Request $request,

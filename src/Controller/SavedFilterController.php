@@ -12,6 +12,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Symfony\Component\Uid\Uuid;
 
@@ -51,7 +52,7 @@ final class SavedFilterController extends AbstractController
         return $this->json(['id' => (string) $f->getId()], 201);
     }
 
-    #[Route('/api/saved-filters/{id}', methods: ['PATCH', 'DELETE'])]
+    #[Route('/api/saved-filters/{id}', methods: ['PATCH', 'DELETE'], requirements: ['id' => Requirement::UUID])]
     public function item(string $id, Request $r, EntityManagerInterface $em): JsonResponse
     {
         try {

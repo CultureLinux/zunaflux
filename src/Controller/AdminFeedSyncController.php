@@ -10,6 +10,7 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Routing\Requirement\Requirement;
 use Symfony\Component\Uid\Uuid;
 use Symfony\Contracts\Translation\TranslatorInterface;
 
@@ -43,7 +44,7 @@ final class AdminFeedSyncController extends AbstractController
         return $this->json(['runId' => (string) $run, 'count' => count($ids)], 202);
     }
 
-    #[Route('/admin/feed-sync/{id}', name: 'app_admin_feed_sync_status', methods: ['GET'])]
+    #[Route('/admin/feed-sync/{id}', name: 'app_admin_feed_sync_status', methods: ['GET'], requirements: ['id' => Requirement::UUID])]
     public function status(string $id, FeedSyncRunService $syncRuns, \App\Twig\IncidentExtension $incidentDescriber): Response
     {
         $this->denyAccessUnlessGranted('ROLE_ADMIN');
