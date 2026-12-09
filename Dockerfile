@@ -3,6 +3,13 @@ FROM dunglas/frankenphp:1-php8.5-bookworm@sha256:1c93e185caab12704e65ebd654ac2e3
 
 RUN install-php-extensions curl intl mbstring pcntl pdo_mysql xml opcache
 
+# The digest-pinned base lags behind Debian's security updates (the CI scan fails on fixable HIGH and CRITICAL
+# findings): apply them here, so that the runtime image carries the fixed packages. The build is no longer
+# byte-reproducible for the system layer; the base digest and the scan still bound what ships.
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 FROM php-base AS application-builder
 
 RUN apt-get update \
