@@ -37,6 +37,9 @@ final class Subscription
     #[ORM\Column]
     private bool $enabled = true;
 
+    #[ORM\Column(name: 'zen_enabled', options: ['default' => true])]
+    private bool $zenEnabled = true;
+
     #[ORM\Column(name: 'created_at')]
     private \DateTimeImmutable $createdAt;
 
@@ -86,6 +89,17 @@ final class Subscription
     public function enable(): void
     {
         $this->enabled = true;
+    }
+
+    /** Whether the source feeds the global zen reading mode (a targeted zen on this source always works). */
+    public function isZenEnabled(): bool
+    {
+        return $this->zenEnabled;
+    }
+
+    public function includeInZen(bool $included): void
+    {
+        $this->zenEnabled = $included;
     }
 
     public function rename(?string $title): void

@@ -61,11 +61,20 @@
             {% endfor %}
         </section>
         </div>
-        <div class="mb-4 flex flex-wrap items-center gap-3" data-source-filter hidden><span class="text-sm text-muted" data-source-filter-label></span><button class="min-h-11 border border-line px-3 py-2 text-sm text-accent hover:bg-accent-soft" type="button" data-clear-source>{{ 'Voir tous les flux'|trans }}</button>{% include 'article/_source_mark_read.html.twig' %}</div>
+        <div class="mb-4 {{ preference.sidebarCollapsed ? 'lg:hidden' : '' }}"><button class="inline-flex min-h-11 w-full items-center justify-center gap-2 border border-line bg-surface px-4 text-accent hover:border-accent hover:bg-accent-soft focus-visible:ring-2 focus-visible:ring-accent sm:w-auto" type="button" data-sources-open aria-haspopup="dialog" aria-controls="sources-sheet"><svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>{{ 'Sources et catégories'|trans }}</button></div>
+        <div class="mb-4 flex flex-wrap items-center gap-3" data-source-filter hidden><span class="text-sm text-muted" data-source-filter-label></span><span class="text-sm font-semibold" data-source-filter-count role="status" aria-live="polite"></span><button class="min-h-11 border border-line px-3 py-2 text-sm text-accent hover:bg-accent-soft" type="button" data-clear-source>{{ 'Voir tous les flux'|trans }}</button><button class="inline-flex min-h-11 items-center gap-2 border border-accent px-3 py-2 text-sm text-accent hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-accent" type="button" data-source-zen hidden><svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16v12H4zM8 3v3m8-3v3M8 21v-3m8 3v-3"/></svg><span data-source-zen-label>{{ 'Lecture zen'|trans }}</span></button>{% include 'article/_source_mark_read.html.twig' %}</div>
         <p class="mb-4 text-sm text-danger" data-bulk-error role="alert" hidden></p>
         <section data-article-list="{{ path('app_api_articles') }}" data-unread-label="{{ 'Non lu'|trans }}" data-favorite-label="{{ 'Favori'|trans }}" data-saved-label="{{ 'À lire plus tard'|trans }}" data-remove-favorite-label="{{ 'Retirer des favoris'|trans }}" data-remove-saved-label="{{ 'Retirer de la liste à lire plus tard'|trans }}" data-empty-filtered-label="{{ 'Aucun article ne correspond à vos critères.'|trans }}"><p class="border border-line bg-surface p-6 text-muted">{{ "Chargement des articles…"|trans }}</p></section><p class="sr-only" role="status" data-article-status data-loaded-label="{{ '%count% articles chargés'|trans }}"></p><div data-article-sentinel aria-hidden="true"></div><button class="mt-6 border border-line px-5 py-3 text-sm text-foreground hover:border-accent" data-article-more hidden type="button">{{ "Charger les suivants"|trans }}</button>
         <div class="mt-6"><button class="mt-4 min-h-11 border border-line px-4 text-sm text-accent hover:border-accent hover:bg-accent-soft" type="button" data-confirm-open="mark-all-read-dialog">{{ 'Marquer tout comme lu'|trans }}</button></div>
     </main>
+    <dialog class="sources-sheet" id="sources-sheet" data-sources-sheet aria-labelledby="sources-sheet-title">
+        <div class="sources-sheet-header">
+            <h2 class="font-serif text-xl" id="sources-sheet-title">{{ 'Sources et catégories'|trans }}</h2>
+            <form method="dialog"><button class="flex h-11 w-11 items-center justify-center text-muted hover:text-foreground" type="submit" aria-label="{{ 'Fermer'|trans }}"><svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form>
+        </div>
+        <p class="sources-sheet-status" data-sources-status role="status" aria-live="polite"></p>
+        <div class="sources-sheet-list" data-sources-list></div>
+    </dialog>
     <dialog class="m-auto w-[calc(100%-2rem)] max-w-lg border border-line bg-surface p-6 text-foreground sm:p-8" id="mark-all-read-dialog" aria-labelledby="mark-all-read-title" aria-describedby="mark-all-read-description">
         <p class="font-mono text-xs uppercase tracking-[.2em] text-accent">{{ 'Rattrapage'|trans }}</p>
         <h3 class="mt-3 font-serif text-2xl" id="mark-all-read-title">{{ 'Tout marquer comme lu ?'|trans }}</h3>
@@ -111,6 +120,8 @@
         openMany: 'Ouvrir le mode zen, %count% articles non lus'|trans,
         unavailable: 'Nombre indisponible'|trans,
         loadArticles: 'Impossible de charger les articles.'|trans,
+        scopeRemainingOne: '%count% restant dans %name%'|trans,
+        scopeRemainingMany: '%count% restants dans %name%'|trans,
         loadArticle: 'Impossible de charger cet article.'|trans,
         untitled: 'Source sans titre'|trans,
         updateError: 'Impossible d’enregistrer cette action. Réessayez.'|trans,

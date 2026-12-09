@@ -106,6 +106,100 @@ final class ArticleControllerTest extends WebTestCase
         }
     }
 
+    public function testGlobalZenSkipsOptedOutSourcesWhileTargetedZenKeepsThem(): void
+    {
+        $client = static::createClient();
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $user = new User('zen-scope-'.bin2hex(random_bytes(8)).'@example.test');
+        $stranger = new User('zen-stranger-'.bin2hex(random_bytes(8)).'@example.test');
+        $category = new \App\Entity\Category($user, 'Zen');
+        $included = new Feed('https://example.test/'.bin2hex(random_bytes(8)));
+        $excluded = new Feed('https://example.test/'.bin2hex(random_bytes(8)));
+        $includedSubscription = new Subscription($user, $included);
+        $excludedSubscription = new Subscription($user, $excluded);
+        $excludedSubscription->includeInZen(false);
+        $includedSubscription->assignCategory($category);
+        $excludedSubscription->assignCategory($category);
+        $strangerSubscription = new Subscription($stranger, $included);
+        foreach ([$user, $stranger, $category, $included, $excluded, new Article($included, new ParsedFeedItem('in', 'Inclus', null, null, null, null)), new Article($excluded, new ParsedFeedItem('out', 'Exclu', null, null, null, null)), $includedSubscription, $excludedSubscription, $strangerSubscription] as $entity) {
+            $em->persist($entity);
+        }
+        $em->flush();
+        $titles = fn (): array => array_column(json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['items'], 'title');
+        try {
+            $client->loginUser($user);
+
+            $client->request('GET', '/api/articles?read=0&zen=1');
+            self::assertSame(['Inclus'], $titles(), 'The global zen leaves out the opted-out source.');
+
+            $client->request('GET', '/api/articles?read=0');
+            self::assertEqualsCanonicalizing(['Inclus', 'Exclu'], $titles(), 'The regular list is not affected by the zen setting.');
+
+            $client->request('GET', '/api/articles?read=0&subscription='.$excludedSubscription->getId());
+            self::assertSame(['Exclu'], $titles(), 'A targeted zen of an opted-out source still works.');
+
+            $client->request('GET', '/api/articles?read=0&category='.$category->getId());
+            self::assertEqualsCanonicalizing(['Inclus', 'Exclu'], $titles(), 'A targeted zen of a category keeps all its active sources.');
+
+            $client->request('GET', '/api/articles?read=0&subscription='.$strangerSubscription->getId());
+            self::assertSame([], $titles(), 'Another account’s subscription yields nothing.');
+
+            $client->request('GET', '/api/statistics/counters');
+            $counters = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR)['all'];
+            self::assertSame(2, (int) $counters['unread_count']);
+            self::assertSame(1, (int) $counters['zen_unread_count']);
+        } finally {
+            foreach ([$user, $stranger] as $account) {
+                $em->getConnection()->executeStatement('DELETE FROM app_user WHERE id = ?', [$account->getId()->toBinary()]);
+            }
+            foreach ([$included, $excluded] as $feed) {
+                $em->getConnection()->executeStatement('DELETE FROM feed WHERE id = ?', [$feed->getId()->toBinary()]);
+            }
+        }
+    }
+
+    public function testReadingSourcesListsOwnActiveSourcesWithCounters(): void
+    {
+        $client = static::createClient();
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $user = new User('sources-api-'.bin2hex(random_bytes(8)).'@example.test');
+        $stranger = new User('sources-stranger-'.bin2hex(random_bytes(8)).'@example.test');
+        $category = new \App\Entity\Category($user, 'Veille');
+        $feed = new Feed('https://example.test/'.bin2hex(random_bytes(8)));
+        $inactiveFeed = new Feed('https://example.test/'.bin2hex(random_bytes(8)));
+        $subscription = new Subscription($user, $feed);
+        $subscription->assignCategory($category);
+        $subscription->includeInZen(false);
+        $inactive = new Subscription($user, $inactiveFeed);
+        $inactive->disable();
+        $strangerFeed = new Feed('https://example.test/'.bin2hex(random_bytes(8)));
+        foreach ([$user, $stranger, $category, $feed, $inactiveFeed, $strangerFeed, $subscription, $inactive, new Subscription($stranger, $strangerFeed), new Article($feed, new ParsedFeedItem('a', 'A', null, null, null, null)), new Article($feed, new ParsedFeedItem('b', 'B', null, null, null, null))] as $entity) {
+            $em->persist($entity);
+        }
+        $em->flush();
+        try {
+            $client->loginUser($user);
+            $client->request('GET', '/api/reading/sources');
+            self::assertResponseIsSuccessful();
+            $data = json_decode((string) $client->getResponse()->getContent(), true, 512, JSON_THROW_ON_ERROR);
+            self::assertSame([['id' => (string) $category->getId(), 'name' => 'Veille']], $data['categories']);
+            self::assertCount(1, $data['sources'], 'Inactive sources and other accounts’ sources are not listed.');
+            self::assertSame((string) $subscription->getId(), $data['sources'][0]['id']);
+            self::assertSame((string) $category->getId(), $data['sources'][0]['categoryId']);
+            self::assertSame([2, 0, false], [$data['sources'][0]['unread'], $data['sources'][0]['read'], $data['sources'][0]['zen']]);
+        } finally {
+            foreach ([$user, $stranger] as $account) {
+                $em->getConnection()->executeStatement('DELETE FROM app_user WHERE id = ?', [$account->getId()->toBinary()]);
+            }
+            foreach ([$feed, $inactiveFeed, $strangerFeed] as $item) {
+                $em->getConnection()->executeStatement('DELETE FROM feed WHERE id = ?', [$item->getId()->toBinary()]);
+            }
+        }
+
+        $client->request('GET', '/api/reading/sources');
+        self::assertResponseStatusCodeSame(302);
+    }
+
     public function testListExposesOnlyLocalImagePathsForArticlesWithImages(): void
     {
         $client = static::createClient();

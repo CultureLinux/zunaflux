@@ -264,6 +264,7 @@ final class SubscriptionController extends AbstractController
                 $category,
                 $request->request->has('custom_title') ? $request->request->getString('custom_title') : null,
                 '1' === $request->request->getString('enabled'),
+                '1' === $request->request->getString('zen_enabled'),
             );
         } catch (\InvalidArgumentException $exception) {
             $this->addFlash('error', $exception->getMessage());

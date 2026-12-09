@@ -4,7 +4,7 @@
             <button class="absolute inset-0 z-0 rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent" type="button" data-open-delete="edit-subscription-{{ subscription.id }}" aria-label="{{ 'Modifier %name%'|trans({'%name%': subscription.displayTitle}) }}"></button>
             <div class="pointer-events-none relative z-10 flex min-h-11 items-center gap-2">
                     <span class="pointer-events-auto hidden cursor-grab text-muted lg:block" data-drag-handle title="{{ 'Glisser vers une catégorie'|trans }}" aria-hidden="true">⋮⋮</span>
-                    <span class="min-w-0 flex-1 break-words font-serif text-foreground">{{ subscription.displayTitle }}{% if not subscription.enabled %} <span class="subscription-inactive">{{ "Inactif"|trans }}</span>{% endif %}
+                    <span class="min-w-0 flex-1 break-words font-serif text-foreground">{{ subscription.displayTitle }}{% if not subscription.enabled %} <span class="subscription-inactive">{{ "Inactif"|trans }}</span>{% endif %}{% if not subscription.zenEnabled %} <span class="subscription-inactive" data-zen-excluded>{{ "Hors zen"|trans }}</span>{% endif %}
                         {% set latest = latestPublications[subscription.id ~ '']|default(null) %}
                         {% if latest %}
                             {% set timestamp = latest|date('U') %}
@@ -45,6 +45,7 @@
                         </label>
                         <div class="flex flex-wrap items-center gap-3">
                             <label class="flex min-h-11 items-center gap-2 text-sm"><input name="enabled" type="checkbox" value="1" {{ subscription.enabled ? 'checked' }}> {{ "Actif"|trans }}</label>
+                            <label class="flex min-h-11 items-center gap-2 text-sm"><input name="zen_enabled" type="checkbox" value="1" data-zen-enabled {{ subscription.zenEnabled ? 'checked' }}> {{ "Inclure dans le mode zen"|trans }}</label>
                             <input type="hidden" name="_token" value="{{ csrf_token('subscription-' ~ subscription.id) }}">
                             <button class="ml-auto flex h-11 w-11 items-center justify-center border border-line text-foreground hover:border-accent hover:text-accent" type="submit" aria-label="{{ 'Enregistrer les modifications de %name%'|trans({'%name%': subscription.displayTitle}) }}" title="{{ "Enregistrer"|trans }}">
                                 <svg aria-hidden="true" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h12l4 4v14H3V3h2Zm2 0v6h9V3M7 21v-8h10v8"/></svg>

@@ -22,6 +22,8 @@ final readonly class ArticleListFilter
         public ?bool $saved = null,
         public ?\DateTimeImmutable $from = null,
         public ?\DateTimeImmutable $to = null,
+        /** Global zen mode: only the subscriptions included in it. Ignored by a targeted (source or category) zen. */
+        public bool $zenOnly = false,
     ) {
     }
 }
