@@ -1,3 +1,5 @@
+import { fetchJson } from '../reading/api.js';
+
 document.querySelectorAll('[data-feed-retry-form]').forEach(form => {
     const dialog = form.nextElementSibling;
     if (!(dialog instanceof HTMLDialogElement)) return;
@@ -27,9 +29,7 @@ document.querySelectorAll('[data-feed-retry-form]').forEach(form => {
     // The collection runs in the worker: poll its sync run until every entry is settled.
     const follow = async runId => {
         for (;;) {
-            const response = await fetch(dialog.dataset.statusUrl.replace('__run_id__', runId), { headers: { Accept: 'application/json' } });
-            if (!response.ok) throw new Error();
-            const result = await response.json();
+            const result = await fetchJson(dialog.dataset.statusUrl.replace('__run_id__', runId));
             if (!Array.isArray(result.entries)) throw new Error();
             log.textContent = render(result.entries);
             if (result.complete) return result.entries.length > 0 && result.entries.every(entry => ['collected', 'no_new_articles'].includes(entry.status));
@@ -45,9 +45,7 @@ document.querySelectorAll('[data-feed-retry-form]').forEach(form => {
         log.textContent = dialog.dataset.loading;
         submit.disabled = true;
         try {
-            const response = await fetch(form.action, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(form) });
-            if (!response.ok) throw new Error();
-            const { runId } = await response.json();
+            const { runId } = await fetchJson(form.action, { method: 'POST', body: new FormData(form) });
             if (typeof runId !== 'string') throw new Error();
             if (await follow(runId) === true) succeeded();
         } catch (_) {

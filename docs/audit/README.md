@@ -66,7 +66,7 @@ L'ordre recommandé suit le rapport gain/risque. Les lots 1 à 3 sont courts et 
 | 5 | Exploitation Docker et observabilité | Haute | M | Non | Appliqué (5.2 à 5.12 via lot 11, 5.9 et 5.10 hors Docker), non validé | [lot-05-exploitation.md](lot-05-exploitation.md) |
 | 6 | CI, analyse statique et supply chain | Moyenne | M | Non | Appliqué (reste : ShellCheck bloquant), non validé | [lot-06-ci-qualite.md](lot-06-ci-qualite.md) |
 | 7 | Accessibilité et i18n | Moyenne | M | Non | Appliqué (reste : validation navigateur), non validé | [lot-07-accessibilite-i18n.md](lot-07-accessibilite-i18n.md) |
-| 8 | Robustesse front, PWA et poids des assets | Moyenne | M | Non | Partiel (8.1, 8.2, 8.3, 8.6…), non validé | [lot-08-front-pwa.md](lot-08-front-pwa.md) |
+| 8 | Robustesse front, PWA et poids des assets | Moyenne | M | Non | Appliqué (reste : validation navigateur), non validé | [lot-08-front-pwa.md](lot-08-front-pwa.md) |
 | 9 | Architecture et dette de code | Basse | L | Non | Appliqué (9.A à 9.D) avec restes listés, non validé | [lot-09-architecture.md](lot-09-architecture.md) |
 | 10 | Sécurité applicative et valeurs par défaut | Haute | M | Non | Appliqué et validé | [lot-10-securite-applicative.md](lot-10-securite-applicative.md) |
 | 11 | Exploitation Docker et défauts de déploiement | Haute | M | Non | Appliqué, non validé | [lot-11-exploitation-docker.md](lot-11-exploitation-docker.md) |

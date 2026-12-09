@@ -1,3 +1,4 @@
+import { ApiError, fetchJson } from '../reading/api.js';
 const search = document.querySelector('[data-category-search]');
 const normalize = (value) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr').trim();
 search?.addEventListener('input', () => {
@@ -89,29 +90,31 @@ if (discoveryForm && discoveryDialog && typeof discoveryDialog.showModal === 'fu
         const startedAt = Date.now();
         if (toastStack) discoveryDialog.append(toastStack);
         try {
-            const response = await fetch(discoveryForm.dataset.liveUrl, { method: 'POST', headers: { Accept: 'application/json' }, body: new FormData(discoveryForm), signal: request.signal });
             let data;
+            let refusal = null;
             try {
-                data = await response.json();
-            } catch (error) {
-                if (error.name === 'AbortError') throw error;
-                throw new Error(messages.unexpected.replace('%status%', response.status));
+                data = await fetchJson(discoveryForm.dataset.liveUrl, { method: 'POST', body: new FormData(discoveryForm), signal: request.signal });
+            } catch (failure) {
+                if (!(failure instanceof ApiError)) throw failure;
+                // An error answer with a JSON body (reason, message) is handled below; anything else is unexpected.
+                if (!failure.data) throw new Error(failure.status > 0 ? messages.unexpected.replace('%status%', failure.status) : failure.message);
+                refusal = failure.data;
             }
-            if (!data || typeof data !== 'object' || (response.ok && !Array.isArray(data.feeds))) {
-                throw new Error(messages.unexpected.replace('%status%', response.status));
+            if (refusal === null && !Array.isArray(data.feeds)) {
+                throw new Error(messages.unexpected.replace('%status%', 200));
             }
             await new Promise((resolve) => setTimeout(resolve, Math.max(0, 1000 - (Date.now() - startedAt))));
             if (request.signal.aborted) return;
             progress.hidden = true;
-            if (!response.ok) {
-                if (data.reason === 'site_forbidden') {
+            if (refusal !== null) {
+                if (refusal.reason === 'site_forbidden') {
                     const url = new URL(discoveryForm.elements.site_url.value);
                     if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) {
                         manualLink.href = url.href;
                         manual.hidden = false;
                     }
                 }
-                throw new Error(data.error || messages.failed);
+                throw new Error(refusal.error || messages.failed);
             }
             if (!data.feeds.length) {
                 status.textContent = messages.empty;

@@ -1,10 +1,12 @@
 const t = (key, params = {}) => (typeof window !== 'undefined' && window.zunaflux?.t ? window.zunaflux.t(key, params) : Object.entries(params).reduce((text, [name, value]) => text.replace(`%${name}%`, String(value)), key));
 
 export class ApiError extends Error {
-    constructor(message, status = 0) {
+    constructor(message, status = 0, data = null) {
         super(message);
         this.name = 'ApiError';
         this.status = status;
+        /** Decoded JSON body of an error answer, when the server sent one (e.g. a machine-readable `reason`). */
+        this.data = data;
     }
 }
 
@@ -29,7 +31,7 @@ export const fetchJson = async (url, { fallbackMessage, headers = {}, ...options
     const data = isJson ? await response.json().catch(() => null) : null;
     if (!response.ok || data === null) {
         const serverMessage = isJson && typeof data?.error === 'string' ? data.error : '';
-        throw new ApiError(serverMessage || fallbackMessage || t('Le serveur a renvoyé une réponse inattendue.'), response.status);
+        throw new ApiError(serverMessage || fallbackMessage || t('Le serveur a renvoyé une réponse inattendue.'), response.status, isJson ? data : null);
     }
 
     return data;

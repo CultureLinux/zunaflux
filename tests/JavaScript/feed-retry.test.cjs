@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
+const { installReadingApi, jsonResponse } = require('../Support/reading-api.cjs');
 
 function setup(responses) {
     let submitHandler;
@@ -31,14 +32,15 @@ function setup(responses) {
     const context = {
         document: { querySelectorAll: () => [form] },
         FormData: class FormData {},
-        fetch: async (url) => { state.urls.push(url); const next = queue.shift(); if (next instanceof Error) throw next; return { ok: next.ok ?? true, json: async () => next.body }; },
+        fetch: async (url) => { state.urls.push(url); const next = queue.shift(); if (next instanceof Error) throw next; return jsonResponse(next.body, { ok: next.ok ?? true, status: next.ok === false ? 500 : 200 }); },
         window: { dispatchEvent(event) { state.events.push(event); }, setTimeout: (fn) => { state.timers += 1; fn(); } },
         CustomEvent: class CustomEvent { constructor(type, init) { this.type = type; this.detail = init.detail; } },
         HTMLDialogElement: function HTMLDialogElement() {},
         Promise,
     };
     Object.setPrototypeOf(dialog, context.HTMLDialogElement.prototype);
-    vm.runInNewContext(fs.readFileSync('assets/controllers/feed-retry.js', 'utf8'), context);
+    installReadingApi(context);
+    vm.runInContext(fs.readFileSync('assets/controllers/feed-retry.js', 'utf8').replace(/^import .*\n/gm, ''), context);
 
     return { submit: () => submitHandler({ preventDefault() {} }), state, log, dialog, button };
 }
