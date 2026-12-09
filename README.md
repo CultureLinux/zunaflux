@@ -119,7 +119,7 @@ php85 bin/console app:maintenance:backfill-article-images --max-seconds=300 --en
 
 La recherche d’articles utilise l’index FULLTEXT d’InnoDB (titre et résumé) : les mots de trois lettres ou plus sont cherchés par préfixe et doivent tous être présents ; les mots plus courts, que l’index ignore, gardent une recherche par sous-chaîne. InnoDB écarte aussi des mots très courants (liste de mots vides) : pour les rendre cherchables, réglez `innodb_ft_enable_stopword=0` (et, si besoin, `innodb_ft_min_token_size=2`) dans la configuration MariaDB, redémarrez le serveur puis reconstruisez l’index avec `OPTIMIZE TABLE article`.
 
-Une [unité systemd](deploy/systemd/zunaflux-messenger.service) est fournie ; adaptez les chemins et l’utilisateur à votre serveur.
+Une [unité systemd](deploy/systemd/zunaflux-messenger.service) est fournie ; adaptez les chemins et l’utilisateur à votre serveur. La purge de rétention dispose aussi d’un [service](deploy/systemd/zunaflux-purge.service) et d’un [timer quotidien](deploy/systemd/zunaflux-purge.timer) (`systemctl enable --now zunaflux-purge.timer`).
 
 ### Partage Mastodon
 

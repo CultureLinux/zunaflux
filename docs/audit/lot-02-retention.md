@@ -64,15 +64,15 @@ php85 tests/Migration/check-migrations.php upgrade
 
 ## Statut d'avancement
 
-*Mis à jour le 20 novembre 2026. Codé, tests exécutés sur la base de test (`.env.test.local`) ; en attente du retour de validation du développeur (dont `tests/Migration/check-migrations.php`, qui exige une base `zunaflux_migrations_test_*`).*
+*Mis à jour le 9 décembre 2026. Codé, tests exécutés sur la base de test ; en attente du retour de validation du développeur (dont `tests/Migration/check-migrations.php` et l'`EXPLAIN` de la sélection de purge).*
 
 | ID | État | Note |
 |---|---|---|
 | 2.1 | Appliqué | Purge sur `collected_at` seul. |
-| 2.2 | Appliqué | Migration `Version20261120120000` (`idx_article_collected`) + `#[ORM\Index]` dans `Article`. Appliquée sur la base de test et sur la base de l'environnement par défaut du développeur. |
-| 2.3 | Appliqué | `ArticleRetention::purge()` (boucle + budget), options `--max-seconds` et `--batch-size`, appel dans `docker/collect-feeds.sh`, documentation README et `docs/SYNTHESE.md`. **Pas de timer systemd fourni** (documenté seulement). |
+| 2.2 | Appliqué | Migration `Version20261120120000` (`idx_article_collected`) + `#[ORM\Index]` dans `Article`. |
+| 2.3 | Appliqué | `ArticleRetention::purge()` (boucle + budget), options `--max-seconds` et `--batch-size`, appel dans `docker/collect-feeds.sh`, unités `deploy/systemd/zunaflux-purge.service` et `.timer` pour l'hors-Docker, documentation README et `docs/SYNTHESE.md`. |
 | 2.4 | Appliqué | `NOT EXISTS` revérifié dans le `DELETE`. |
-| 2.5 | **Non traité** | Médias de `var/media` : rattachement aux articles non vérifié. |
-| 2.6 | **Non traité** | Purge à 90 jours des tables de diagnostic. À arbitrer d'abord : rôle de `first_read_event` (anti-recomptage des premières lectures). |
+| 2.5 | Sans objet | Aucun fichier n'est écrit sur disque : le cache d'images repose sur les en-têtes HTTP, rien n'est rattaché aux articles dans `var/media`. Le paramètre `app.media_storage` / `ZUNAFLUX_MEDIA_STORAGE` n'est lu nulle part dans `src/` (résidu à retirer lors d'un nettoyage de configuration). |
+| 2.6 | Appliqué | `DiagnosticsRetention` (90 jours) : `feed_sync_run` (entrées en cascade), `feed_incident_occurrence`, `notification_pending`, appelée par la même commande. `first_read_event` est volontairement conservée (anti-recomptage des premières lectures). Voir lot 12. |
 
-**Tests :** `ArticleRetentionTest` adapté à `collected_at` (cas `old_pubdate_recent_collect`) et test du budget de temps. Le critère `EXPLAIN` utilisant `idx_article_collected` n'est pas vérifié.
+**Reste :** critère `EXPLAIN` utilisant `idx_article_collected`, à vérifier par le développeur sur une base réaliste.
