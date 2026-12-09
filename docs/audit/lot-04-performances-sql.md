@@ -84,19 +84,18 @@ php85 tests/Performance/measure.php
 
 ## Statut d'avancement
 
-*Mis à jour le 20 novembre 2026. Codé, tests exécutés sur la base de test (`.env.test.local`) ; en attente du retour de validation du développeur. Lot volontairement découpé : seule la partie « marquer lu » et les index sont faits.*
+*Mis à jour le 9 décembre 2026. Codé, PHPUnit complet vert (391 tests) et PHPStan sans erreur sur la base de test ; les migrations et `doctrine:schema:validate` ont été validés par le développeur. En attente de son retour sur les `EXPLAIN`, sur `tests/Performance/measure.php` et sur `check-migrations.php`.*
 
 | ID | État | Note |
 |---|---|---|
 | 4.1 | Appliqué | `markBefore` passe par `MarkSubscriptionRead::markBefore()` : plus de plafond de 500 ni de retraitement des mêmes articles. |
-| 4.2 | Partiel | Index `idx_article_feed_collected (feed_id, collected_at, id)` ajouté (migration `Version20261120130000`). **Non fait :** colonne `has_image` (touche la collecte et les gabarits), donc `content` reste chargé par la liste. |
-| 4.3 | Partiel | `MarkSubscriptionRead` est ensembliste (lots de 1 000 : `article_state`, `first_read_event`, `reading_daily_stat`), pour un flux, une catégorie et avant une date. **Non fait :** `bulk` (≤ 100 ids) garde `ArticleStateService`, toujours à environ 4 requêtes par id. |
-| 4.4 | **Non traité** | Compteurs (`WITH ROLLUP` ou table de compteurs). |
-| 4.5 | **Non traité** | Recherche `MATCH … AGAINST` : change la sémantique de recherche, décision requise. L'index FULLTEXT n'est pas utilisé. |
-| 4.6 | Partiel | Index d'`article` et d'`article_state` déclarés dans les entités (dont FULLTEXT). **`doctrine:schema:validate` reste en échec** : dérive massive hors index (tables sans entité, commentaires `DC2Type`, renommages d'index de clés étrangères). Un chantier à part. |
-| 4.7 | **Non traité** | N+1 (barre latérale, sources, quotas admin, `accessibleArticle`). |
-| 4.8 | **Non traité** | Suppression par lots au désabonnement : change l'atomicité de la suppression. |
-| 4.9 | Partiel | `(user_id, is_favorite, article_id)` et `(user_id, is_saved, article_id)` remplacent les anciens index. `idx_article_state_user_read` conservé en attendant un `EXPLAIN`. |
+| 4.2 | Appliqué | Index `idx_article_feed_collected` (migration `Version20261120130000`) ; colonne `article.has_image` nullable, renseignée à la collecte, rattrapage par `app:maintenance:backfill-article-images` (lot 12). |
+| 4.3 | Appliqué | « Marquer lu » (flux, catégorie, avant date, lot ≤ 100) : `MarkSubscriptionRead`, lots de 1 000. Les autres changements groupés (non lu, favori, à lire plus tard) passent par `ArticleStateService::updateMany()` : 2 requêtes pour jusqu'à 100 articles (accès lu en une requête `IN`, puis un `INSERT … ON DUPLICATE KEY UPDATE`). `ArticleStateService::update()` reste utilisé article par article pour `PATCH /api/articles/{id}/state` (un seul article par appel : sans objet pour l'O(n²)). |
+| 4.4 | Appliqué (court terme) | `ReadingCounters::summary()` : une seule passe groupée par (catégorie, flux), les trois niveaux (total, catégories, flux) sont sommés en PHP, au lieu de trois balayages. La table de compteurs par delta (moyen terme) reste écartée : optimisation prématurée, à reprendre si les `EXPLAIN` montrent un coût. Le format JSON de `/api/statistics/counters` est inchangé, sauf les valeurs désormais entières. |
+| 4.5 | Appliqué (à mesurer) | `MATCH_AGAINST` sur `(title, summary)` + `LIKE` échappé (voir lot 12). L'`OR` avec les `LIKE` sur le titre de la source peut empêcher l'usage de l'index : `EXPLAIN` à faire. |
+| 4.6 | Appliqué | Index déclarés dans les entités, `schema_filter`, défauts alignés, migrations `Version20261209110000`/`120000` ; `doctrine:schema:validate` OK (retour du développeur, 9 décembre 2026) et étape ajoutée à la CI. |
+| 4.7 | Appliqué | `SubscriptionRepository::findWithSources()` (flux + catégorie en une requête) ; quotas d'administration en une requête (lot 9) ; contrôle d'accès des lots d'articles en une requête `IN` (`markArticles`, `updateMany`). |
+| 4.8 | Appliqué | `SubscriptionRemoval` : états supprimés par lots de 1 000, une transaction par lot. Une interruption laisse l'abonnement en place ; relancer reprend. |
+| 4.9 | Partiel | `(user_id, is_favorite, article_id)` et `(user_id, is_saved, article_id)` remplacent les anciens index. **Reste :** `idx_article_state_user_read` est conservé tant qu'un `EXPLAIN` avant/après sur des volumes réalistes (la base de test est vide) n'a pas montré qu'il est inutile : requêtes de la liste « non lus » (`COALESCE(s.is_read, false) = 0`) et de `ReadingCounters`. Décision du développeur. |
 
-**Vérifications non faites :** `EXPLAIN` sur la liste, les compteurs et la purge ; `tests/Performance/measure.php` ; `schema:validate` vert.
-
+**Reste pour fermer le lot (hors code) :** `EXPLAIN` de la liste, des compteurs et de la purge ; `tests/Performance/measure.php` ; décision sur `idx_article_state_user_read` (4.9).

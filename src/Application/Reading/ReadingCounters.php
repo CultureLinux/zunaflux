@@ -52,41 +52,39 @@ final readonly class ReadingCounters
     }
 
     /**
-     * Overall, per-category and per-feed totals (the API counters endpoint).
+     * Overall, per-category and per-feed totals (the API counters endpoint). A single pass over the
+     * articles, grouped by (category, feed); the three levels are then summed in PHP.
      *
-     * @return array{all: array<string, mixed>|false, categories: list<array<string, mixed>>, feeds: list<array<string, mixed>>}
+     * @return array{all: array{total: int, read_count: int, unread_count: int}, categories: list<array{id: string|null, name: string|null, total: int, read_count: int, unread_count: int}>, feeds: list<array{id: string, title: string|null, url: string, total: int, read_count: int, unread_count: int}>}
      */
     public function summary(User $user): array
     {
-        $parameters = [$user->getId()->toBinary()];
-        $types = [ParameterType::BINARY];
-        $articles = ' INNER JOIN article a ON a.feed_id = s.feed_id'
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT c.id AS category_id, c.name AS category_name, f.id AS feed_id, f.title AS feed_title, f.canonical_url AS feed_url, '.self::TOTALS
+            .' FROM subscription s INNER JOIN feed f ON f.id = s.feed_id LEFT JOIN category c ON c.id = s.category_id'
+            .' INNER JOIN article a ON a.feed_id = s.feed_id'
             .' LEFT JOIN article_state st ON st.article_id = a.id AND st.user_id = s.user_id'
-            .' WHERE s.user_id = ? AND s.enabled = 1';
-        $result = [
-            'all' => $this->connection->fetchAssociative('SELECT '.self::TOTALS.' FROM subscription s'.$articles, $parameters, $types),
-            'categories' => $this->connection->fetchAllAssociative(
-                'SELECT c.id AS id, c.name AS name, '.self::TOTALS.' FROM subscription s LEFT JOIN category c ON c.id = s.category_id'
-                .$articles.' GROUP BY c.id, c.name',
-                $parameters,
-                $types,
-            ),
-            'feeds' => $this->connection->fetchAllAssociative(
-                'SELECT f.id AS id, f.title AS title, f.canonical_url AS url, '.self::TOTALS.' FROM subscription s INNER JOIN feed f ON f.id = s.feed_id'
-                .$articles.' GROUP BY f.id, f.title, f.canonical_url',
-                $parameters,
-                $types,
-            ),
-        ];
-        foreach (['categories', 'feeds'] as $group) {
-            foreach ($result[$group] as &$row) {
-                if (null !== $row['id']) {
-                    $row['id'] = (string) Uuid::fromBinary($row['id']);
-                }
+            .' WHERE s.user_id = ? AND s.enabled = 1 GROUP BY c.id, c.name, f.id, f.title, f.canonical_url',
+            [$user->getId()->toBinary()],
+            [ParameterType::BINARY],
+        );
+        $all = ['total' => 0, 'read_count' => 0, 'unread_count' => 0];
+        $categories = [];
+        $feeds = [];
+        foreach ($rows as $row) {
+            $counts = ['total' => (int) $row['total'], 'read_count' => (int) $row['read_count'], 'unread_count' => (int) $row['unread_count']];
+            $categoryId = null === $row['category_id'] ? null : (string) Uuid::fromBinary($row['category_id']);
+            $categoryKey = $categoryId ?? '';
+            $categories[$categoryKey] ??= ['id' => $categoryId, 'name' => $row['category_name'], 'total' => 0, 'read_count' => 0, 'unread_count' => 0];
+            $feedId = (string) Uuid::fromBinary($row['feed_id']);
+            $feeds[$feedId] ??= ['id' => $feedId, 'title' => $row['feed_title'], 'url' => $row['feed_url'], 'total' => 0, 'read_count' => 0, 'unread_count' => 0];
+            foreach ($counts as $key => $value) {
+                $all[$key] += $value;
+                $categories[$categoryKey][$key] += $value;
+                $feeds[$feedId][$key] += $value;
             }
-            unset($row);
         }
 
-        return $result;
+        return ['all' => $all, 'categories' => array_values($categories), 'feeds' => array_values($feeds)];
     }
 }

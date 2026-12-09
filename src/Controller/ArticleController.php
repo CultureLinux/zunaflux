@@ -326,22 +326,15 @@ final class ArticleController extends AbstractController
         ) {
             return $this->json(['error' => $this->translator->trans('Action invalide.')], 422);
         }
-        if (['isRead' => true] === $changes) {
-            // The common case (mark as read) is set-based: a few statements for up to 100 articles.
-            $readable = $markRead->markArticles($this->currentUser(), array_values(array_unique(array_filter($ids, 'is_string'))));
-
-            return $this->json(['matched' => count($ids), 'changed' => $readable, 'skipped' => count($ids) - $readable]);
-        }
+        $articleIds = array_values(array_unique(array_filter($ids, 'is_string')));
         $changed = 0;
-        foreach ($ids as $id) {
-            if (!is_string($id)) {
-                continue;
-            }
-            try {
-                $articleStateService->update($this->currentUser(), $this->readableArticle($id, $this->articles), $changes);
-                ++$changed;
-            } catch (\DomainException|\Symfony\Component\HttpKernel\Exception\NotFoundHttpException) {
-            }
+        if (true === ($changes['isRead'] ?? null)) {
+            // Marking as read also records first reads: set-based, a few statements for up to 100 articles.
+            $changed = $markRead->markArticles($this->currentUser(), $articleIds);
+            unset($changes['isRead']);
+        }
+        if ([] !== $changes) {
+            $changed = $articleStateService->updateMany($this->currentUser(), $articleIds, $changes);
         }
 
         return $this->json(['matched' => count($ids), 'changed' => $changed, 'skipped' => count($ids) - $changed]);

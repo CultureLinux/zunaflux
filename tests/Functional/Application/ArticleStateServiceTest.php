@@ -50,6 +50,40 @@ final class ArticleStateServiceTest extends RollbackKernelTestCase
         self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM first_read_event WHERE user_id = ?', [$user->getId()->toBinary()]));
     }
 
+    public function testUpdateManyAppliesChangesInBulkAndIgnoresInaccessibleArticles(): void
+    {
+        $user = $this->user();
+        $stranger = $this->user();
+        $feed = $this->feed();
+        $foreignFeed = $this->feed('foreign');
+        $first = $this->article($feed, 'one');
+        $second = $this->article($feed, 'two');
+        $foreign = $this->article($foreignFeed, 'foreign');
+        $this->subscribe($user, $feed);
+        $this->subscribe($stranger, $foreignFeed);
+        $this->em->flush();
+        $service = self::getContainer()->get(ArticleStateService::class);
+        $service->update($user, $first, ['isRead' => true]);
+        $userId = $user->getId()->toBinary();
+        $ids = [(string) $first->getId(), (string) $second->getId(), (string) $foreign->getId(), 'not-a-uuid'];
+
+        self::assertSame(2, $service->updateMany($user, $ids, ['isFavorite' => true, 'isRead' => false]));
+
+        self::assertSame(2, $this->scalar('SELECT COUNT(*) FROM article_state WHERE user_id = ? AND is_favorite = 1 AND is_read = 0 AND read_at IS NULL', [$userId]));
+        self::assertSame(0, $this->scalar('SELECT COUNT(*) FROM article_state WHERE article_id = ?', [$foreign->getId()->toBinary()]));
+
+        self::assertSame(2, $service->updateMany($user, $ids, ['isFavorite' => false, 'isSaved' => true]));
+        self::assertSame(2, $this->scalar('SELECT COUNT(*) FROM article_state WHERE user_id = ? AND is_favorite = 0 AND is_saved = 1', [$userId]));
+        self::assertSame(0, $service->updateMany($user, [], ['isSaved' => true]));
+    }
+
+    public function testUpdateManyRefusesToMarkAsRead(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        self::getContainer()->get(ArticleStateService::class)->updateMany($this->user(), [], ['isRead' => true]);
+    }
+
     public function testAnArticleOfAnUnfollowedOrDisabledSourceIsInaccessible(): void
     {
         $user = $this->user();

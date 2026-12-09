@@ -12,7 +12,10 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use App\Repository\ArticleStateRepository;
 use App\Repository\SubscriptionRepository;
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\Uid\Uuid;
 
 final readonly class ArticleStateService
 {
@@ -56,6 +59,74 @@ final readonly class ArticleStateService
         });
 
         return $state;
+    }
+
+    /**
+     * Applies unread/favorite/saved changes to several articles in two statements, without the
+     * UnitOfWork: do not reuse ArticleState entities loaded before the call. Marking as read is
+     * not handled here (it records first reads: see MarkSubscriptionRead::markArticles()).
+     * Articles the account cannot read (unknown, or not in an enabled subscription) are ignored.
+     *
+     * @param list<string>                                           $articleIds article UUIDs
+     * @param array{isRead?: bool, isFavorite?: bool, isSaved?: bool} $changes
+     *
+     * @return int number of distinct articles the account can read among the given ones
+     */
+    public function updateMany(User $user, array $articleIds, array $changes): int
+    {
+        if (true === ($changes['isRead'] ?? false)) {
+            throw new \InvalidArgumentException('Marking as read goes through MarkSubscriptionRead.');
+        }
+        $ids = [];
+        foreach ($articleIds as $id) {
+            if (Uuid::isValid($id)) {
+                $ids[Uuid::fromString($id)->toBinary()] = true;
+            }
+        }
+        $ids = array_keys($ids);
+        if ([] === $ids || [] === $changes) {
+            return 0;
+        }
+        $connection = $this->entityManager->getConnection();
+        $userId = $user->getId()->toBinary();
+        $readable = $connection->fetchFirstColumn(
+            'SELECT DISTINCT a.id FROM article a INNER JOIN subscription sub ON sub.feed_id = a.feed_id AND sub.user_id = ? AND sub.enabled = 1 WHERE a.id IN (?)',
+            [$userId, $ids],
+            [ParameterType::BINARY, ArrayParameterType::BINARY],
+        );
+        if ([] === $readable) {
+            return 0;
+        }
+        $now = $this->clock->now()->format('Y-m-d H:i:s');
+        $insertRead = 0;
+        $insertFavorite = (int) ($changes['isFavorite'] ?? 0);
+        $insertSaved = (int) ($changes['isSaved'] ?? 0);
+        $update = ['updated_at = VALUES(updated_at)'];
+        if (array_key_exists('isRead', $changes)) {
+            array_push($update, 'is_read = 0', 'read_at = NULL');
+        }
+        if (array_key_exists('isFavorite', $changes)) {
+            $update[] = 'is_favorite = VALUES(is_favorite)';
+        }
+        if (array_key_exists('isSaved', $changes)) {
+            $update[] = 'is_saved = VALUES(is_saved)';
+        }
+        $values = [];
+        $params = [];
+        $types = [];
+        foreach ($readable as $articleId) {
+            $values[] = '(?, ?, ?, ?, NULL, ?, ?, ?)';
+            array_push($params, Uuid::v7()->toBinary(), $userId, $articleId, $insertRead, $insertFavorite, $insertSaved, $now);
+            array_push($types, ParameterType::BINARY, ParameterType::BINARY, ParameterType::BINARY, ParameterType::INTEGER, ParameterType::INTEGER, ParameterType::INTEGER, ParameterType::STRING);
+        }
+        $connection->executeStatement(
+            'INSERT INTO article_state (id, user_id, article_id, is_read, read_at, is_favorite, is_saved, updated_at) VALUES '
+.implode(', ', $values).' ON DUPLICATE KEY UPDATE '.implode(', ', $update),
+            $params,
+            $types,
+        );
+
+        return count($readable);
     }
 
     private function recordFirstRead(User $user, Article $article, Subscription $subscription): void
