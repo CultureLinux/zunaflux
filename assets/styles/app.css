@@ -39,8 +39,8 @@ input[type="checkbox"]:not([role="switch"]):focus-visible { outline: 2px solid v
 .admin-account-row > form:not(.admin-account-update) { grid-column: 2; }
 .admin-account-row > form:not(.admin-account-update) .admin-icon-button::before { mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'%3E%3Cpath d='M10 17l5-5-5-5'/%3E%3Cpath d='M15 12H3'/%3E%3Cpath d='M21 19V5a2 2 0 0 0-2-2h-6'/%3E%3C/svg%3E"); }
 #admin-accounts > section { order: 3; }
-.site-header-account > a[aria-label="À propos"] { color: var(--accent); }
-.site-header-account > a[aria-label="À propos"] svg { width: 1.5rem; height: 1.5rem; overflow: visible; stroke: currentColor; }
+.site-header-account > a.site-header-about { color: var(--accent); }
+.site-header-account > a.site-header-about svg { width: 1.5rem; height: 1.5rem; overflow: visible; stroke: currentColor; }
 .site-header-account > details > summary { gap: .5rem; }
 .site-header-account > details > summary::after { content: ''; width: .45rem; height: .45rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg) translateY(-.15rem); transition: transform .15s ease; }
 .site-header-account > details[open] > summary::after { transform: rotate(225deg) translate(-.1rem, -.1rem); }
@@ -48,7 +48,7 @@ input[type="checkbox"]:not([role="switch"]):focus-visible { outline: 2px solid v
 @media (min-width: 1024px) {
     .site-header { display: grid; grid-template-columns: max(12rem, calc((100vw - 96rem) / 2 + .5rem)) minmax(0, 1fr) auto; gap: 0; min-height: 3.5rem; }
     .site-header-brand, .site-header-links > a, .site-header-account > a, .site-header-logout { display: inline-flex; align-items: center; min-height: 2.75rem; }
-    .site-header-account > a[aria-label="À propos"] { width: 2.75rem; min-width: 2.75rem; overflow: visible; }
+    .site-header-account > a.site-header-about { width: 2.75rem; min-width: 2.75rem; overflow: visible; }
     .site-header-brand { white-space: nowrap; }
     .site-header-links { gap: .5rem; }
 }
