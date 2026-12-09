@@ -27,3 +27,9 @@ test('the mobile Zen link indicates when the unread count is unavailable', async
     const { badge } = await renderCount(jsonResponse({}, { ok: false, status: 500 }));
     assert.equal(badge.textContent, '–');
 });
+
+test('the mobile Zen link counts only the sources included in zen when the server provides that figure', async () => {
+    const { badge, link } = await renderCount(jsonResponse({ all: { unread_count: 5, zen_unread_count: 1 } }));
+    assert.equal(badge.textContent, '1');
+    assert.equal(link['aria-label'], '1 article non lu');
+});

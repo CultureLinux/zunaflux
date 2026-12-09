@@ -57,6 +57,9 @@ class ArticleRepository extends ServiceEntityRepository
         if ('' !== $filter->search) {
             $this->applySearch($query, $filter->search);
         }
+        if ($filter->zenOnly) {
+            $query->andWhere('subscription.zenEnabled = true');
+        }
         if (null !== $filter->subscription) {
             $query->andWhere('subscription.id = :subscription')->setParameter('subscription', $filter->subscription, 'uuid');
         }

@@ -43,3 +43,43 @@ export const updateReadingSources = (root, view, categoryFilter) => {
         group.hidden = !!outsideCategory || noUnread;
     });
 };
+
+/** Number of articles of a source (or an aggregate) in a reading view: unread, read, all, favorites or saved. */
+export const countForView = (counts, view) => {
+    if (view === '0') return counts.unread;
+    if (view === '1') return counts.read;
+    if (view === 'favorite') return counts.favorite;
+    if (view === 'saved') return counts.saved;
+    return counts.unread + counts.read;
+};
+
+const inScope = (source, { subscription = '', category = '' }) => (subscription ? source.id === subscription : category ? source.categoryId === category : true);
+
+/** Articles matched by a source or category filter in the given view (the whole list when no filter). */
+export const scopeCount = (data, scope, view) => data.sources.filter((source) => inScope(source, scope)).reduce((total, source) => total + countForView(source, view), 0);
+
+/** Unread articles of the same scope, which a zen reading would walk through. */
+export const scopeUnread = (data, scope) => data.sources.filter((source) => inScope(source, scope)).reduce((total, source) => total + source.unread, 0);
+
+/** Display name of the filtered source or category, or '' when it is unknown. */
+export const scopeName = (data, { subscription = '', category = '' }) => {
+    if (subscription) return data.sources.find((source) => source.id === subscription)?.title ?? '';
+    if (category) return data.categories.find((item) => item.id === category)?.name ?? '';
+    return '';
+};
+
+/**
+ * Sources of the mobile picker: only those with articles in the view, grouped by category
+ * (categories alphabetically as served, uncategorised sources last with `id: null`).
+ */
+export const pickerGroups = (data, view) => {
+    const withCount = (source) => ({ id: source.id, title: source.title, count: countForView(source, view) });
+    const groups = data.categories.map((category) => {
+        const sources = data.sources.filter((source) => source.categoryId === category.id).map(withCount).filter((source) => source.count > 0);
+        return { id: category.id, name: category.name, count: sources.reduce((total, source) => total + source.count, 0), sources };
+    });
+    const loose = data.sources.filter((source) => !source.categoryId).map(withCount).filter((source) => source.count > 0);
+    if (loose.length) groups.push({ id: null, name: '', count: loose.reduce((total, source) => total + source.count, 0), sources: loose });
+
+    return groups.filter((group) => group.sources.length > 0);
+};

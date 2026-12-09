@@ -1,6 +1,6 @@
-import { fetchJson, sendJson } from '../reading/api.js';
+import { fetchJson, sendJson, sourcesEndpoint } from '../reading/api.js';
 import { shareArticle } from '../reading/share.js';
-import { viewFromParams, setViewParams, updateSourceMarkReadControls, updateReadingSources } from '../reading/sources.js';
+import { viewFromParams, setViewParams, updateSourceMarkReadControls, updateReadingSources, scopeCount, scopeUnread, scopeName, pickerGroups } from '../reading/sources.js';
 
 const t = (key, params = {}) => (typeof window !== 'undefined' && window.zunaflux?.t ? window.zunaflux.t(key, params) : Object.entries(params).reduce((text, [name, value]) => text.replace(`%${name}%`, String(value)), key));
 
@@ -11,6 +11,16 @@ const readingMarkers = (item, labels = { unread: t('Non lu'), favorite: t('Favor
 ];
 
 const formatReadingDate = (date, locale) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+
+/** "11 articles non lus", "1 article favori"…: the number of articles of the active filter in the current view. */
+const countLabel = (view, count) => {
+    const one = count === 1;
+    if (view === '0') return one ? t('%count% article non lu', { count }) : t('%count% articles non lus', { count });
+    if (view === '1') return one ? t('%count% article lu', { count }) : t('%count% articles lus', { count });
+    if (view === 'favorite') return one ? t('%count% article favori', { count }) : t('%count% articles favoris', { count });
+    if (view === 'saved') return one ? t('%count% article à lire plus tard', { count }) : t('%count% articles à lire plus tard', { count });
+    return one ? t('%count% article', { count }) : t('%count% articles', { count });
+};
 
 const container = document.querySelector('[data-article-list]');
 
@@ -49,8 +59,27 @@ if (container) {
     let selectedSearch = !!new URLSearchParams(location.search).get('filterName');
     let sourceName = '';
     let categoryName = categoryFilter ? new URLSearchParams(location.search).get('filterName') || t('Catégorie active') : '';
+    const sourceFilterCount = document.querySelector('[data-source-filter-count]');
+    const sourceZen = document.querySelector('[data-source-zen]');
+    const sourceZenLabel = sourceZen?.querySelector('[data-source-zen-label]');
+    const sheet = document.querySelector('[data-sources-sheet]');
+    let sourceData = null;
+    // Count of the active filter in the current view, and the zen shortcut of that same filter.
+    const updateScope = () => {
+        const view = document.querySelector('[data-read-filter]')?.value ?? '0';
+        const scope = { subscription: subscriptionFilter, category: categoryFilter };
+        const active = !!(subscriptionFilter || categoryFilter);
+        if (sourceFilterCount) sourceFilterCount.textContent = active && sourceData ? countLabel(view, scopeCount(sourceData, scope, view)) : '';
+        if (sourceZen) {
+            const unread = active && sourceData ? scopeUnread(sourceData, scope) : 0;
+            sourceZen.hidden = unread === 0;
+            if (sourceZenLabel) sourceZenLabel.textContent = t('Lecture zen (%count%)', { count: unread });
+            sourceZen.setAttribute('aria-label', t('Lecture zen de %name%', { name: sourceName || categoryName || scopeName(sourceData ?? { sources: [], categories: [] }, scope) }));
+        }
+    };
     const updateSourceFilter = () => {
-        const categoryLabel = categoryName || t('Catégorie active');
+        const knownName = sourceData ? scopeName(sourceData, { subscription: subscriptionFilter, category: categoryFilter }) : '';
+        const categoryLabel = categoryName || (categoryFilter ? knownName : '') || t('Catégorie active');
         sourceFilter.hidden = !subscriptionFilter && !categoryFilter;
         updateSourceMarkReadControls(sourceMarkReadForms, subscriptionFilter, categoryFilter);
         // The "mark everything as read" dialog follows the active filter: category > source > all.
@@ -64,7 +93,9 @@ if (container) {
             markAllSubscription.disabled = !!categoryFilter || !subscriptionFilter;
             markAllText.textContent = categoryFilter ? markAllText.dataset.categoryText : subscriptionFilter ? markAllText.dataset.sourceText : markAllText.dataset.defaultText;
         }
-        sourceFilterLabel.textContent = categoryFilter ? t('Catégorie : %name%', { name: categoryLabel }) : sourceName ? t('Flux : %name%', { name: sourceName }) : t('Filtre sur un flux actif');
+        const sourceLabel = sourceName || (subscriptionFilter ? knownName : '');
+        sourceFilterLabel.textContent = categoryFilter ? t('Catégorie : %name%', { name: categoryLabel }) : sourceLabel ? t('Flux : %name%', { name: sourceLabel }) : t('Filtre sur un flux actif');
+        updateScope();
         if (categoryContext) {
             categoryContext.hidden = !categoryFilter;
             categoryContext.textContent = categoryFilter ? t('Catégorie : %name%', { name: categoryLabel }) : '';
@@ -105,7 +136,7 @@ if (container) {
     if (selectedSearch && searchInput) searchInput.value = new URLSearchParams(location.search).get('filterName');
     const readFilter = document.querySelector('[data-read-filter]');
     readFilter.value = viewFromParams(new URLSearchParams(location.search));
-    const updateSources = () => updateReadingSources(document, readFilter.value, categoryFilter);
+    const updateSources = () => { updateReadingSources(document, readFilter.value, categoryFilter); updateScope(); };
     updateSources();
     let nextCursor = null;
     let selectedArticle = null;
@@ -614,7 +645,8 @@ if (container) {
         searchInput.focus();
         loadPage();
     });
-    document.querySelector('[data-clear-source]').addEventListener('click', () => { subscriptionFilter = ''; categoryFilter = ''; sourceName = ''; categoryName = ''; if (selectedSearch) { selectedSearch = false; searchInput.value = ''; } const current = new URL(location.href); current.searchParams.delete('subscription'); current.searchParams.delete('category'); current.searchParams.delete('filterName'); history.replaceState(null, '', current); updateSourceFilter(); updateSources(); loadPage(); });
+    const clearSourceFilter = () => { subscriptionFilter = ''; categoryFilter = ''; sourceName = ''; categoryName = ''; if (selectedSearch) { selectedSearch = false; searchInput.value = ''; } const current = new URL(location.href); current.searchParams.delete('subscription'); current.searchParams.delete('category'); current.searchParams.delete('filterName'); history.replaceState(null, '', current); updateSourceFilter(); updateSources(); loadPage(); };
+    document.querySelector('[data-clear-source]').addEventListener('click', clearSourceFilter);
     readFilter.addEventListener('change', () => { const url = new URL(location.href); setViewParams(url.searchParams, readFilter.value); history.replaceState(null, '', url); updateSources(); loadPage(); });
 
     if (sentinel && 'IntersectionObserver' in window) {
@@ -622,6 +654,80 @@ if (container) {
             if (entry.isIntersecting && nextCursor) loadPage(nextCursor, true);
         }, { rootMargin: '240px' }).observe(sentinel);
     }
+
+    // Active filter: its name, and the zen reading restricted to it.
+    const currentFilterName = () => sourceName || categoryName || (sourceData ? scopeName(sourceData, { subscription: subscriptionFilter, category: categoryFilter }) : '');
+    sourceZen?.addEventListener('click', () => {
+        document.dispatchEvent(new CustomEvent('zunaflux:zen-open', { detail: { subscription: subscriptionFilter, category: categoryFilter, name: currentFilterName() } }));
+    });
+
+    // Source picker (bottom sheet on mobile): only the sources with articles in the current view.
+    const sourcesStatus = sheet?.querySelector('[data-sources-status]');
+    const sourcesList = sheet?.querySelector('[data-sources-list]');
+    let sourcesFailed = false;
+    const renderSheet = () => {
+        if (!sheet || !sourcesList || !sourcesStatus) return;
+        sourcesList.replaceChildren();
+        if (sourcesFailed || !sourceData) {
+            sourcesStatus.textContent = sourcesFailed ? t('Impossible de charger les sources.') : t('Chargement des sources…');
+            return;
+        }
+        const view = readFilter.value;
+        const groups = pickerGroups(sourceData, view);
+        sourcesStatus.textContent = groups.length ? '' : t('Aucune source avec des articles dans cette vue.');
+        if (!groups.length) return;
+        const entry = (label, count, current, className, select) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = `sources-sheet-item ${className}`;
+            if (current) button.setAttribute('aria-current', 'true');
+            const text = document.createElement('span');
+            text.textContent = label;
+            const badge = document.createElement('span');
+            badge.className = 'sources-sheet-count';
+            badge.textContent = String(count);
+            button.append(text, badge);
+            button.addEventListener('click', () => { sheet.close(); select(); });
+            return button;
+        };
+        sourcesList.append(entry(t('Toutes les sources'), scopeCount(sourceData, {}, view), !subscriptionFilter && !categoryFilter, 'sources-sheet-all', clearSourceFilter));
+        for (const group of groups) {
+            const section = document.createElement('div');
+            section.setAttribute('role', 'group');
+            section.className = 'sources-sheet-group';
+            if (group.id) {
+                section.setAttribute('aria-label', group.name);
+                section.append(entry(group.name, group.count, categoryFilter === group.id, 'sources-sheet-category', () => applyFilter({ category: group.id, name: group.name })));
+            } else {
+                const heading = document.createElement('p');
+                heading.className = 'sources-sheet-heading';
+                heading.textContent = t('Sans catégorie');
+                section.setAttribute('aria-label', heading.textContent);
+                section.append(heading);
+            }
+            for (const source of group.sources) {
+                section.append(entry(source.title, source.count, subscriptionFilter === source.id, 'sources-sheet-source', () => applyFilter({ subscription: source.id, name: source.title })));
+            }
+            sourcesList.append(section);
+        }
+        sourcesList.querySelector('[aria-current]')?.scrollIntoView?.({ block: 'center' });
+    };
+    const loadSources = () => fetchJson(sourcesEndpoint, { fallbackMessage: t('Impossible de charger les sources.') })
+        .then((data) => { sourceData = data; sourcesFailed = false; updateSourceFilter(); renderSheet(); })
+        .catch(() => { sourcesFailed = true; renderSheet(); });
+    document.querySelector('[data-sources-open]')?.addEventListener('click', () => {
+        if (!sheet) return;
+        sheet.showModal();
+        renderSheet();
+        loadSources();
+    });
+    sheet?.addEventListener('click', (event) => { if (event.target === sheet) sheet.close(); });
+    let sourcesTimer;
+    const refreshSources = () => { clearTimeout(sourcesTimer); sourcesTimer = setTimeout(loadSources, 250); };
+    document.addEventListener('article-state-changed', refreshSources);
+    document.addEventListener('zen-state-changed', refreshSources);
+    readFilter.addEventListener('change', renderSheet);
+    loadSources();
 
     loadPage();
 }

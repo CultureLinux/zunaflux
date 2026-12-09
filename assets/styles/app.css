@@ -514,3 +514,24 @@ main[tabindex="-1"]:focus { outline: none; }
     .notification-schedule-save { justify-self: end; }
 }
 @media (prefers-reduced-motion: reduce) { .notification-choice { transition: none; } }
+
+/* Source picker: a bottom sheet on small screens, a centred panel when there is room. */
+.sources-sheet { margin: auto 0 0; width: 100%; max-width: none; max-height: 85dvh; padding: 0; border: 1px solid var(--line); border-bottom: 0; border-radius: 1rem 1rem 0 0; background: var(--surface); color: var(--foreground); overflow: hidden; }
+.sources-sheet[open] { display: flex; flex-direction: column; animation: sources-sheet-in 180ms ease-out; }
+.sources-sheet::backdrop { background: rgb(15 20 25 / 70%); }
+.sources-sheet-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .5rem .5rem .5rem 1.25rem; border-bottom: 1px solid var(--line); }
+.sources-sheet-status { padding: 1rem 1.25rem 0; color: var(--muted); font-size: .875rem; }
+.sources-sheet-status:empty { display: none; }
+.sources-sheet-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: .5rem .5rem max(1rem, env(safe-area-inset-bottom)); }
+.sources-sheet-group { margin-top: .5rem; }
+.sources-sheet-heading { padding: .5rem .75rem; color: var(--muted); font-size: .75rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+.sources-sheet-item { display: flex; align-items: center; justify-content: space-between; gap: .75rem; width: 100%; min-height: 2.75rem; padding: .6rem .75rem; border-radius: .5rem; text-align: left; overflow-wrap: anywhere; font-size: .9375rem; }
+.sources-sheet-item:hover, .sources-sheet-item:focus-visible { background: var(--accent-soft); color: var(--accent); }
+.sources-sheet-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.sources-sheet-item[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.sources-sheet-category, .sources-sheet-all { color: var(--accent); font-weight: 700; }
+.sources-sheet-source { padding-left: 1.5rem; }
+.sources-sheet-count { flex: none; min-width: 1.5rem; padding: .1rem .5rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: .75rem; font-weight: 700; text-align: center; }
+@media (min-width: 640px) { .sources-sheet { margin: auto; max-width: 28rem; border-bottom: 1px solid var(--line); border-radius: 1rem; } }
+@keyframes sources-sheet-in { from { transform: translateY(2rem); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sources-sheet[open] { animation: none; } }

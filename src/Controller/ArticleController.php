@@ -164,6 +164,34 @@ final class ArticleController extends AbstractController
         return $this->redirectToRoute('app_articles', ['category' => $id, 'filterName' => $category->getName(), 'read' => '0']);
     }
 
+    /**
+     * Sources of the reading list with their counters, for the mobile source picker and the
+     * "N articles" label of the active filter. Only enabled subscriptions of the signed-in user.
+     */
+    #[Route('/api/reading/sources', name: 'app_api_reading_sources', methods: ['GET'])]
+    public function sources(ReadingCounters $counters): JsonResponse
+    {
+        $user = $this->currentUser();
+        $counts = $counters->perSubscription($user);
+        $empty = ['unread' => 0, 'read' => 0, 'favorite' => 0, 'saved' => 0];
+        $categories = array_map(
+            static fn (Category $category): array => ['id' => (string) $category->getId(), 'name' => $category->getName()],
+            $this->categories->findBy(['user' => $user], ['name' => 'ASC']),
+        );
+        $sources = array_map(
+            static fn (Subscription $subscription): array => [
+                'id' => (string) $subscription->getId(),
+                'title' => $subscription->getDisplayTitle(),
+                'categoryId' => null === $subscription->getCategory() ? null : (string) $subscription->getCategory()->getId(),
+                'zen' => $subscription->isZenEnabled(),
+            ] + ($counts[(string) $subscription->getId()] ?? $empty),
+            $this->subscriptions->findWithSources($user, enabledOnly: true),
+        );
+        usort($sources, static fn (array $a, array $b): int => strnatcasecmp($a['title'], $b['title']));
+
+        return $this->json(['categories' => $categories, 'sources' => $sources]);
+    }
+
     #[Route('/api/articles', name: 'app_api_articles', methods: ['GET'])]
     public function list(Request $request, ArticleRepository $articles, FeedHtmlSanitizer $sanitizer): JsonResponse
     {
@@ -372,6 +400,7 @@ final class ArticleController extends AbstractController
             saved: $flag('saved'),
             from: '' !== $request->query->getString('from') ? $this->queryDate($request, 'from') : null,
             to: '' !== $request->query->getString('to') ? $this->queryDate($request, 'to') : null,
+            zenOnly: '1' === $request->query->getString('zen'),
         );
     }
 

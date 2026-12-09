@@ -217,6 +217,47 @@ final class SubscriptionControllerTest extends WebTestCase
         }
     }
 
+    public function testSubscriptionIsIncludedInZenByDefaultAndTheEditFormOptsItOut(): void
+    {
+        $client = static::createClient();
+        $em = static::getContainer()->get(EntityManagerInterface::class);
+        $user = new User('zen-optout-'.bin2hex(random_bytes(8)).'@example.test');
+        $feed = new Feed('https://example.test/'.bin2hex(random_bytes(8)).'/feed');
+        $subscription = new Subscription($user, $feed);
+        foreach ([$user, $feed, $subscription] as $entity) {
+            $em->persist($entity);
+        }
+        $em->flush();
+        try {
+            self::assertTrue($subscription->isZenEnabled());
+            $client->loginUser($user);
+            $crawler = $client->request('GET', '/subscriptions');
+            self::assertSelectorNotExists('[data-zen-excluded]');
+            $form = $crawler->filter('form[action="/subscriptions/'.$subscription->getId().'/update"]')->form();
+            self::assertTrue($form['zen_enabled']->hasValue(), 'The zen checkbox is ticked by default.');
+            self::assertTrue($form['enabled']->hasValue(), 'The active checkbox is unchanged.');
+            $form['zen_enabled']->untick();
+            $client->submit($form);
+            self::assertResponseRedirects('/subscriptions');
+            $client->followRedirect();
+            self::assertSelectorTextContains('[data-zen-excluded]', 'Hors zen');
+            $em->clear();
+            $stored = $em->getRepository(Subscription::class)->find($subscription->getId());
+            self::assertFalse($stored->isZenEnabled());
+            self::assertTrue($stored->isEnabled(), 'Leaving zen does not deactivate the source.');
+
+            $crawler = $client->request('GET', '/subscriptions');
+            $form = $crawler->filter('form[action="/subscriptions/'.$subscription->getId().'/update"]')->form();
+            $form['zen_enabled']->tick();
+            $client->submit($form);
+            $em->clear();
+            self::assertTrue($em->getRepository(Subscription::class)->find($subscription->getId())->isZenEnabled());
+        } finally {
+            $em->getConnection()->executeStatement('DELETE FROM app_user WHERE id = ?', [$user->getId()->toBinary()]);
+            $em->getConnection()->executeStatement('DELETE FROM feed WHERE id = ?', [$feed->getId()->toBinary()]);
+        }
+    }
+
     public function testLiveDiscoveryRejectsInvalidUrlsAndCsrf(): void
     {
         $client = static::createClient();

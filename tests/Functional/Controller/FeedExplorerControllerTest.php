@@ -54,4 +54,30 @@ final class FeedExplorerControllerTest extends WebTestCase
             $entityManager->getConnection()->executeStatement('DELETE FROM app_user WHERE id = ?', [$admin->getId()->toBinary()]);
         }
     }
+
+    public function testExplorerLinksToCommunityAtlasesThroughModals(): void
+    {
+        $client = static::createClient();
+        $entityManager = static::getContainer()->get(EntityManagerInterface::class);
+        $user = new User('feed-explorer-atlas-'.bin2hex(random_bytes(8)).'@example.test');
+        $entityManager->persist($user);
+        $entityManager->persist(new UserPreference($user));
+        $entityManager->flush();
+
+        try {
+            $client->loginUser($user);
+            $client->request('GET', '/explorer');
+
+            self::assertResponseIsSuccessful();
+            self::assertSelectorCount(2, '[data-atlas-open]');
+            self::assertSelectorExists('[data-atlas-open="fr"][data-open-delete="atlas-fr"] svg[aria-hidden="true"]');
+            self::assertSelectorExists('[data-atlas-open="en"][data-open-delete="atlas-en"]');
+            self::assertSelectorExists('dialog#atlas-fr [data-atlas-link][href="https://atlasflux.saynete.com/"][rel="noopener noreferrer"][target="_blank"]');
+            self::assertSelectorExists('dialog#atlas-en [data-atlas-link][href="https://atlasfeed.saynete.com/"][rel="noopener noreferrer"]');
+            self::assertSelectorCount(2, 'dialog[data-atlas-dialog] [data-atlas-mastodon][href="https://piaille.fr/@atlas_des_flux@pouet.chapril.org"][rel="noopener noreferrer"]');
+            self::assertSelectorTextContains('dialog#atlas-fr', '@atlas_des_flux@pouet.chapril.org');
+        } finally {
+            $entityManager->getConnection()->executeStatement('DELETE FROM app_user WHERE id = ?', [$user->getId()->toBinary()]);
+        }
+    }
 }

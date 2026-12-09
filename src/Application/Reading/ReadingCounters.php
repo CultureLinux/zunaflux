@@ -52,15 +52,16 @@ final readonly class ReadingCounters
     }
 
     /**
-     * Overall, per-category and per-feed totals (the API counters endpoint). A single pass over the
+     * Overall, per-category and per-feed totals (the API counters endpoint). `zen_unread_count` is the unread total of the subscriptions included in the global zen mode. A single pass over the
      * articles, grouped by (category, feed); the three levels are then summed in PHP.
      *
-     * @return array{all: array{total: int, read_count: int, unread_count: int}, categories: list<array{id: string|null, name: string|null, total: int, read_count: int, unread_count: int}>, feeds: list<array{id: string, title: string|null, url: string, total: int, read_count: int, unread_count: int}>}
+     * @return array{all: array{total: int, read_count: int, unread_count: int, zen_unread_count: int}, categories: list<array{id: string|null, name: string|null, total: int, read_count: int, unread_count: int}>, feeds: list<array{id: string, title: string|null, url: string, total: int, read_count: int, unread_count: int}>}
      */
     public function summary(User $user): array
     {
         $rows = $this->connection->fetchAllAssociative(
             'SELECT c.id AS category_id, c.name AS category_name, f.id AS feed_id, f.title AS feed_title, f.canonical_url AS feed_url, '.self::TOTALS
+            .', COALESCE(SUM(CASE WHEN s.zen_enabled = 1 AND COALESCE(st.is_read, 0) = 0 THEN 1 ELSE 0 END), 0) AS zen_unread_count'
             .' FROM subscription s INNER JOIN feed f ON f.id = s.feed_id LEFT JOIN category c ON c.id = s.category_id'
             .' INNER JOIN article a ON a.feed_id = s.feed_id'
             .' LEFT JOIN article_state st ON st.article_id = a.id AND st.user_id = s.user_id'
@@ -68,7 +69,7 @@ final readonly class ReadingCounters
             [$user->getId()->toBinary()],
             [ParameterType::BINARY],
         );
-        $all = ['total' => 0, 'read_count' => 0, 'unread_count' => 0];
+        $all = ['total' => 0, 'read_count' => 0, 'unread_count' => 0, 'zen_unread_count' => 0];
         $categories = [];
         $feeds = [];
         foreach ($rows as $row) {
@@ -78,6 +79,7 @@ final readonly class ReadingCounters
             $categories[$categoryKey] ??= ['id' => $categoryId, 'name' => $row['category_name'], 'total' => 0, 'read_count' => 0, 'unread_count' => 0];
             $feedId = (string) Uuid::fromBinary($row['feed_id']);
             $feeds[$feedId] ??= ['id' => $feedId, 'title' => $row['feed_title'], 'url' => $row['feed_url'], 'total' => 0, 'read_count' => 0, 'unread_count' => 0];
+            $all['zen_unread_count'] += (int) $row['zen_unread_count'];
             foreach ($counts as $key => $value) {
                 $all[$key] += $value;
                 $categories[$categoryKey][$key] += $value;

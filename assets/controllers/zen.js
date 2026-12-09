@@ -1,5 +1,6 @@
-import { articlesEndpoint, fetchCounters, fetchJson, sendJson } from '../reading/api.js';
+import { articlesEndpoint, fetchCounters, fetchJson, sendJson, sourcesEndpoint } from '../reading/api.js';
 import { shareArticle } from '../reading/share.js';
+import { scopeUnread } from '../reading/sources.js';
 const t = (key, params = {}) => (typeof window !== 'undefined' && window.zunaflux?.t ? window.zunaflux.t(key, params) : Object.entries(params).reduce((text, [name, value]) => text.replace(`%${name}%`, String(value)), key));
 
 const classifyZenGesture = (dx, dy) => {
@@ -37,13 +38,19 @@ if (zen) {
     const share = zen.querySelector('[data-zen-share]');
     const mastodonShare = zen.querySelector('[data-zen-mastodon-share]');
     const controls = [previous, next, favorite, save, share];
+    // null: global zen (sources included in zen); {subscription | category, name}: zen of one source or category.
+    let scope = null;
     let items = [], cursor = null, hasMore = false, index = -1, article = null, busy = false, changed = false, finished = false;
     const refreshCount = async () => {
         try {
             const data = await fetchCounters();
-            count.textContent = String(data.all.unread_count);
-            remaining.textContent = formatZenCount(data.all.unread_count, messages.remainingOne, messages.remainingMany);
-            open.setAttribute('aria-label', formatZenCount(data.all.unread_count, messages.openOne, messages.openMany));
+            const globalCount = data.all.zen_unread_count ?? data.all.unread_count;
+            count.textContent = String(globalCount);
+            open.setAttribute('aria-label', formatZenCount(globalCount, messages.openOne, messages.openMany));
+            if (scope) {
+                const unread = scopeUnread(await fetchJson(sourcesEndpoint, { fallbackMessage: messages.unavailable }), scope);
+                remaining.textContent = formatZenCount(unread, messages.scopeRemainingOne, messages.scopeRemainingMany).replace('%name%', scope.name);
+            } else remaining.textContent = formatZenCount(globalCount, messages.remainingOne, messages.remainingMany);
         } catch (_) { count.textContent = '–'; remaining.textContent = messages.unavailable; }
     };
     const closeZen = () => {
@@ -53,6 +60,9 @@ if (zen) {
     const loadMore = async () => {
         const url = new URL(articlesEndpoint, location.origin);
         url.searchParams.set('read', '0');
+        if (scope?.subscription) url.searchParams.set('subscription', scope.subscription);
+        else if (scope?.category) url.searchParams.set('category', scope.category);
+        else url.searchParams.set('zen', '1');
         if (cursor) url.searchParams.set('cursor', cursor);
         const page = await fetchJson(url, { fallbackMessage: messages.loadArticles });
         items.push(...page.items.filter(item => !items.some(existing => existing.id === item.id)));
@@ -107,7 +117,7 @@ if (zen) {
         } catch (error) { if (error.name !== 'AbortError') showError(error.message || messages.error); }
         finally { busy = false; controls.forEach(button => { button.disabled = finished; }); previous.disabled = !finished && index <= 0; }
     };
-    open.addEventListener('click', async () => {
+    const startZen = async () => {
         if (busy) return;
         zen.showModal();
         requestZenFullscreen(zen, window.matchMedia('(max-width: 767px)').matches);
@@ -122,6 +132,14 @@ if (zen) {
         try { await loadMore(); if (items.length) { index = 0; await show(); } else message.textContent = messages.empty; }
         catch (error) { if (error.name !== 'AbortError') { message.textContent = ''; showError(error.message || messages.loadArticles); } }
         finally { busy = false; controls.forEach(button => { button.disabled = !article; }); previous.disabled = index <= 0; }
+    };
+    open.addEventListener('click', () => { scope = null; startZen(); });
+    // The article list asks for the zen of the source or category it is filtered on.
+    document.addEventListener('zunaflux:zen-open', event => {
+        const { subscription = '', category = '', name = '' } = event.detail || {};
+        if (!subscription && !category) return;
+        scope = { subscription, category, name };
+        startZen();
     });
     zen.querySelector('[data-zen-close]').addEventListener('click', closeZen);
     zen.querySelector('[data-zen-complete-close]').addEventListener('click', closeZen);

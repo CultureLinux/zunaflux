@@ -23,9 +23,9 @@ final readonly class SubscriptionEditor
     /**
      * @throws \InvalidArgumentException when the address is unusable or already followed by the account
      */
-    public function update(Subscription $subscription, string $feedUrl, ?Category $category, ?string $customTitle, bool $enabled): void
+    public function update(Subscription $subscription, string $feedUrl, ?Category $category, ?string $customTitle, bool $enabled, bool $zenEnabled = true): void
     {
-        $this->entityManager->wrapInTransaction(function () use ($subscription, $feedUrl, $category, $customTitle, $enabled): void {
+        $this->entityManager->wrapInTransaction(function () use ($subscription, $feedUrl, $category, $customTitle, $enabled, $zenEnabled): void {
             $feed = $this->subscribeToFeed->resolveFeed($feedUrl);
             $existing = $this->subscriptions->findOneBy(['user' => $subscription->getUser(), 'feed' => $feed]);
             if ($existing instanceof Subscription && !$existing->getId()->equals($subscription->getId())) {
@@ -39,6 +39,7 @@ final readonly class SubscriptionEditor
             }
             $subscription->changeFeed($feed);
             $enabled ? $subscription->enable() : $subscription->disable();
+            $subscription->includeInZen($zenEnabled);
             $this->entityManager->flush();
         });
     }

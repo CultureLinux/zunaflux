@@ -38,6 +38,7 @@ export const fetchJson = async (url, { fallbackMessage, headers = {}, ...options
 };
 
 export const articlesEndpoint = '/api/articles';
+export const sourcesEndpoint = '/api/reading/sources';
 
 export const fetchCounters = () => fetchJson('/api/statistics/counters');
 
