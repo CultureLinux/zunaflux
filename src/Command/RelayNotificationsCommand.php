@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Command;
 
-use App\Application\Notification\RelayNotificationOutbox;
+use App\Application\Notification\OutboxRelay;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputInterface;
@@ -13,7 +13,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 #[AsCommand(name: 'app:notifications:relay', description: 'Queues durable collection events without sending Web Push directly.')]
 final class RelayNotificationsCommand extends Command
 {
-    public function __construct(private readonly RelayNotificationOutbox $relay)
+    public function __construct(private readonly OutboxRelay $relay)
     {
         parent::__construct();
     }

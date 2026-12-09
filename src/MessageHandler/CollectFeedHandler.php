@@ -9,7 +9,7 @@ use App\Application\Time\SystemClock;
 use App\Application\Feed\CollectFeed;
 use App\Application\Feed\FeedCollectionInProgress;
 use App\Application\Notification\IncidentMessage;
-use App\Application\Notification\RelayNotificationOutbox;
+use App\Application\Notification\OutboxRelay;
 use App\Domain\Feed\FeedGone;
 use App\Entity\Feed;
 use App\Entity\FeedIncident;
@@ -17,6 +17,8 @@ use App\Entity\FeedIncidentOccurrence;
 use App\Entity\PushSubscription;
 use App\Entity\Subscription;
 use App\Message\CollectFeedMessage;
+use App\Repository\FeedIncidentRepository;
+use App\Repository\FeedRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
@@ -28,9 +30,11 @@ final readonly class CollectFeedHandler
     public function __construct(
         private EntityManagerInterface $entityManager,
         private CollectFeed $collectFeed,
-        private RelayNotificationOutbox $outboxRelay,
+        private OutboxRelay $outboxRelay,
         private LoggerInterface $logger,
         private IncidentMessage $incidentMessage,
+        private readonly FeedRepository $feeds,
+        private readonly FeedIncidentRepository $incidents,
         private Clock $clock = new SystemClock(),
     ) {
     }
@@ -38,7 +42,7 @@ final readonly class CollectFeedHandler
     /** Messenger entry point: failures are recorded on the feed and never redelivered. */
     public function __invoke(CollectFeedMessage $message): void
     {
-        $feed = $this->entityManager->getRepository(Feed::class)->find(Uuid::fromString($message->feedId));
+        $feed = $this->feeds->find(Uuid::fromString($message->feedId));
         if (!$feed instanceof Feed) {
             return;
         }
@@ -62,7 +66,7 @@ final readonly class CollectFeedHandler
                 // "410 Gone" is final: stop polling until a manual retry succeeds.
                 $feed->pause();
             }
-            $incident = $this->entityManager->getRepository(FeedIncident::class)->findOneBy(['feed' => $feed]);
+            $incident = $this->incidents->findOneBy(['feed' => $feed]);
             if ($incident instanceof FeedIncident) {
                 $incident->report($error);
             } else {
@@ -77,7 +81,7 @@ final readonly class CollectFeedHandler
             // to Messenger would redeliver immediately and multiply failureCount.
             return;
         }
-        $incident = $this->entityManager->getRepository(FeedIncident::class)->findOneBy(['feed' => $feed]);
+        $incident = $this->incidents->findOneBy(['feed' => $feed]);
         if ($incident instanceof FeedIncident) {
             $now = $this->clock->now();
             if ($message->clearIncident || $incident->shouldBeClearedAt($now)) {

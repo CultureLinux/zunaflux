@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\User;
-use App\Entity\UserPreference;
+use App\Repository\UserPreferenceRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -14,6 +14,11 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class PreferenceQuietHoursController extends AbstractController
 {
+    public function __construct(
+        private readonly UserPreferenceRepository $preferences,
+    ) {
+    }
+
     #[Route('/preferences/quiet-hours', name: 'app_preferences_quiet_hours', methods: ['POST'])]
     public function __invoke(Request $request, EntityManagerInterface $em): Response
     {
@@ -24,7 +29,7 @@ final class PreferenceQuietHoursController extends AbstractController
         if (!$this->isCsrfTokenValid('quiet-hours', $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        $preference = $em->getRepository(UserPreference::class)->findOneBy(['user' => $user]) ?? new UserPreference($user);
+        $preference = $this->preferences->forUser($user);
         $clear = '1' === $request->request->getString('clear');
         $preference->update(
             [
@@ -32,7 +37,6 @@ final class PreferenceQuietHoursController extends AbstractController
                 'quiet_end' => $clear ? '' : $request->request->getString('quiet_end'),
             ],
         );
-        $em->persist($preference);
         $em->flush();
         $this->addFlash('success', $clear ? 'Silence nocturne désactivé.' : 'Plage de silence enregistrée.');
 

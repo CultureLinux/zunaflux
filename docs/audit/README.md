@@ -72,7 +72,7 @@ L'ordre recommandé suit le rapport gain/risque. Les lots 1 à 3 sont courts et 
 | 11 | Exploitation Docker et défauts de déploiement | Haute | M | Non | Appliqué, non validé | [lot-11-exploitation-docker.md](lot-11-exploitation-docker.md) |
 | 12 | Données, collecte et performances | Moyenne | L | Oui | Codé (restes 4.3, 4.7, 4.9), non validé | [lot-12-donnees-performances.md](lot-12-donnees-performances.md) |
 | 13 | Front, accessibilité et PWA | Moyenne | M | Non | À faire (validation navigateur) | [lot-13-front-accessibilite-pwa.md](lot-13-front-accessibilite-pwa.md) |
-| 14 | Qualité, CI et architecture résiduelle | Basse | M–L | Non | À faire | [lot-14-qualite-ci-architecture.md](lot-14-qualite-ci-architecture.md) |
+| 14 | Qualité, CI et architecture résiduelle | Basse | M–L | Non | Codé (reste ShellCheck bloquant), non validé | [lot-14-qualite-ci-architecture.md](lot-14-qualite-ci-architecture.md) |
 
 Le détail de ce qui est appliqué, partiel ou laissé de côté figure dans la section « Statut d'avancement » de chaque fichier de lot.
 

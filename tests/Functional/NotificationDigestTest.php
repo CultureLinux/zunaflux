@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Repository\UserPreferenceRepository;
+use App\Repository\SubscriptionRepository;
+use App\Repository\PushSubscriptionRepository;
+use App\Repository\FeedRepository;
 use App\Application\Notification\{DigestQueue, NotificationCounter, NotificationDiagnostics, PushDelivery, PushMessage, PushSender, SendNotificationDigests};
 use App\Entity\{Feed, PushSubscription, Subscription, User, UserPreference};
 use App\Message\NotifyFeedMessage;
@@ -38,7 +42,7 @@ final class NotificationDigestTest extends KernelTestCase
         }
         $em->flush();
         try {
-            $handler = new NotifyFeedHandler($em, $queue, $logger, $clock);
+            $handler = new NotifyFeedHandler($queue, $logger, self::getContainer()->get(FeedRepository::class), self::getContainer()->get(SubscriptionRepository::class), self::getContainer()->get(PushSubscriptionRepository::class), $clock);
             $event = new NotifyFeedMessage((string) $feeds[0]->getId(), 'articles', 2);
             $handler($event);
             $handler($event);
@@ -60,7 +64,7 @@ final class NotificationDigestTest extends KernelTestCase
             });
             $realDelivery = new PushDelivery($em, '', '');
             $delivery->method('record')->willReturnCallback($realDelivery->record(...));
-            $sender = new SendNotificationDigests($em, $queue, $delivery, new PushMessage(self::getContainer()->get(TranslatorInterface::class)), new NotificationCounter($em->getConnection(), $logger, $clock), new NotificationDiagnostics($logger), $logger);
+            $sender = new SendNotificationDigests($em, $queue, $delivery, new PushMessage(self::getContainer()->get(TranslatorInterface::class)), new NotificationCounter($em->getConnection(), $logger, $clock), new NotificationDiagnostics($logger), $logger, self::getContainer()->get(UserPreferenceRepository::class), self::getContainer()->get(PushSubscriptionRepository::class));
             $sendAt = static function (\DateTimeImmutable $now) use ($clock, $sender, $user): int {
                 $clock->set($now);
 

@@ -11,6 +11,7 @@ use App\Application\Notification\PushMessage;
 use App\Application\Notification\PushDelivery;
 use App\Entity\PushSubscription;
 use App\Entity\User;
+use App\Repository\PushSubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Minishlink\WebPush\Subscription;
 use Minishlink\WebPush\WebPush;
@@ -25,8 +26,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class AdminPushTestController extends AbstractController
 {
-    public function __construct(private readonly TranslatorInterface $translator)
-    {
+    public function __construct(
+        private readonly TranslatorInterface $translator,
+        private readonly PushSubscriptionRepository $pushSubscriptions,
+    ) {
     }
 
     #[Route('/admin/push-test', name: 'app_admin_push_test', methods: ['POST'])]
@@ -53,7 +56,7 @@ final class AdminPushTestController extends AbstractController
         if (!is_string($endpoint) || !PushEndpoint::isAllowed($endpoint)) {
             return $this->json(['error' => $this->translator->trans('Abonnement invalide.')], 400);
         }
-        $subscription = $em->getRepository(PushSubscription::class)->findOneBy(['endpointHash' => hash('sha256', $endpoint, true)]);
+        $subscription = $this->pushSubscriptions->findOneBy(['endpointHash' => hash('sha256', $endpoint, true)]);
         $user = $this->getUser();
         if (!$subscription instanceof PushSubscription || !$user instanceof User || !$subscription->getUser()->getId()->equals($user->getId())) {
             return $this->json(['error' => $this->translator->trans('Activez les notifications sur cet appareil.')], 404);

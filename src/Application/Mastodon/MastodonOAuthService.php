@@ -6,6 +6,7 @@ namespace App\Application\Mastodon;
 
 use App\Entity\MastodonAccount;
 use App\Entity\User;
+use App\Repository\MastodonAccountRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
@@ -19,6 +20,7 @@ final class MastodonOAuthService
         private AccessTokenCipher $cipher,
         private EntityManagerInterface $em,
         private string $publicBaseUrl,
+        private readonly MastodonAccountRepository $mastodonAccounts,
     ) {
     }
 
@@ -107,7 +109,7 @@ final class MastodonOAuthService
                 throw new \RuntimeException('Profil Mastodon invalide.');
             }
         }
-        $account = $this->em->getRepository(MastodonAccount::class)->findOneBy(['user' => $user]);
+        $account = $this->mastodonAccounts->findOneBy(['user' => $user]);
         $encrypted = $this->cipher->encrypt($token['access_token']);
         if (!$account instanceof MastodonAccount) {
             $account = new MastodonAccount(

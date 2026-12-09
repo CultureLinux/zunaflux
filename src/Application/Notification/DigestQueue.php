@@ -54,6 +54,10 @@ final readonly class DigestQueue
                 [$user->toBinary(), $cursor],
             );
 
+        if (false === $row) {
+            return ['count' => 0, 'cursor' => $cursor, 'first' => null];
+        }
+
         return [
             'count' => (int) $row['total'],
             'cursor' => (int) $row['max_id'],

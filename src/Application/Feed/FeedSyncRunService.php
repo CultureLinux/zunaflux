@@ -59,7 +59,7 @@ final readonly class FeedSyncRunService
     /**
      * Entries of a run, optionally restricted to what one account may see.
      *
-     * @return list<array{title: ?string, canonical_url: string, status: string, new_articles: int|string, detail: ?string}>
+     * @return list<array{title: ?string, canonical_url: string, status: string, new_articles: int, detail: ?string}>
      */
     public function entries(Uuid $run, ?Uuid $user = null, ?Uuid $category = null, ?Uuid $feed = null): array
     {
@@ -86,7 +86,16 @@ final readonly class FeedSyncRunService
             $types[] = ParameterType::BINARY;
         }
 
-        return $this->connection->fetchAllAssociative($sql.' ORDER BY f.title, f.canonical_url', $params, $types);
+        return array_map(
+            static fn (array $row): array => [
+                'title' => null === $row['title'] ? null : (string) $row['title'],
+                'canonical_url' => (string) $row['canonical_url'],
+                'status' => (string) $row['status'],
+                'new_articles' => (int) $row['new_articles'],
+                'detail' => null === $row['detail'] ? null : (string) $row['detail'],
+            ],
+            $this->connection->fetchAllAssociative($sql.' ORDER BY f.title, f.canonical_url', $params, $types),
+        );
     }
 
     /** @param list<array{status: string}> $entries */

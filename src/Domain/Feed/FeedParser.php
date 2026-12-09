@@ -68,6 +68,9 @@ final class FeedParser
     {
         $items = [];
         foreach ($xpath->query('/*[local-name()="feed"]/*[local-name()="entry"]') ?: [] as $entry) {
+            if (!$entry instanceof \DOMElement) {
+                continue;
+            }
             $id = $this->text($xpath, './*[local-name()="id"]', $entry);
             $url = $this->attribute($xpath, './*[local-name()="link"][@rel="alternate" or not(@rel)][1]', 'href', $entry);
             $title = $this->text($xpath, './*[local-name()="title"]', $entry) ?? '';
@@ -94,6 +97,9 @@ final class FeedParser
         $items = [];
         foreach ($xpath->query('/*[local-name()="rss" or local-name()="RDF"]/*[local-name()="channel"]/*[local-name()="item"] | '
 .'/*[local-name()="RDF"]/*[local-name()="item"]') ?: [] as $item) {
+            if (!$item instanceof \DOMElement) {
+                continue;
+            }
             $url = $this->text($xpath, './'.self::RSS_LINK, $item);
             $guid = $this->text($xpath, './*[local-name()="guid"]', $item);
             $title = $this->text($xpath, './*[local-name()="title"]', $item) ?? '';
@@ -114,15 +120,17 @@ final class FeedParser
 
     private function text(\DOMXPath $xpath, string $query, ?\DOMNode $context = null): ?string
     {
-        $node = $xpath->query($query, $context)->item(0);
-        $value = $node ? trim($node->textContent) : '';
+        $nodes = $xpath->query($query, $context);
+        $node = false === $nodes ? null : $nodes->item(0);
+        $value = $node instanceof \DOMNode ? trim($node->textContent) : '';
 
         return '' === $value ? null : $value;
     }
 
     private function attribute(\DOMXPath $xpath, string $query, string $attribute, ?\DOMNode $context = null): ?string
     {
-        $node = $xpath->query($query, $context)->item(0);
+        $nodes = $xpath->query($query, $context);
+        $node = false === $nodes ? null : $nodes->item(0);
         $value = $node instanceof \DOMElement ? trim($node->getAttribute($attribute)) : '';
 
         return '' === $value ? null : $value;

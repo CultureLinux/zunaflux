@@ -49,6 +49,10 @@ class User implements UserInterface, PasswordAuthenticatedUserInterface, Equatab
 
     public function getUserIdentifier(): string
     {
+        if ('' === $this->emailNormalized) {
+            throw new \LogicException('A user always has a normalised e-mail address.');
+        }
+
         return $this->emailNormalized;
     }
 

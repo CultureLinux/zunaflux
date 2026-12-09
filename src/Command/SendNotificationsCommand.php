@@ -6,8 +6,8 @@ namespace App\Command;
 
 use App\Application\Time\Clock;
 use App\Application\Time\SystemClock;
-use App\Application\Notification\RelayNotificationOutbox;
-use App\Application\Notification\SendNotificationDigests;
+use App\Application\Notification\DigestSender;
+use App\Application\Notification\OutboxRelay;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
@@ -20,8 +20,8 @@ final class SendNotificationsCommand extends Command
 {
     public function __construct(
         private readonly EntityManagerInterface $em,
-        private readonly SendNotificationDigests $sender,
-        private readonly RelayNotificationOutbox $relay,
+        private readonly DigestSender $sender,
+        private readonly OutboxRelay $relay,
         private readonly Clock $clock = new SystemClock(),
     ) {
         parent::__construct();

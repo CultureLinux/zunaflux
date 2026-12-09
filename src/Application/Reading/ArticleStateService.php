@@ -10,25 +10,30 @@ use App\Entity\Article;
 use App\Entity\ArticleState;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Repository\ArticleStateRepository;
+use App\Repository\SubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class ArticleStateService
 {
-    public function __construct(private EntityManagerInterface $entityManager, private Clock $clock = new SystemClock())
-    {
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private readonly ArticleStateRepository $articleStates,
+        private readonly SubscriptionRepository $subscriptions,
+        private Clock $clock = new SystemClock(),
+    ) {
     }
 
     /** @param array{isRead?: bool, isFavorite?: bool, isSaved?: bool} $changes */
     public function update(User $user, Article $article, array $changes): ArticleState
     {
         $subscription = $this
-            ->entityManager
-            ->getRepository(Subscription::class)
+            ->subscriptions
             ->findOneBy(['user' => $user, 'feed' => $article->getFeed(), 'enabled' => true]);
         if (!$subscription instanceof Subscription) {
             throw new \App\Application\Exception\ArticleInaccessible();
         }
-        $state = $this->entityManager->getRepository(ArticleState::class)->findOneBy(['user' => $user, 'article' => $article]);
+        $state = $this->articleStates->findOneBy(['user' => $user, 'article' => $article]);
         if (!$state instanceof ArticleState) {
             $state = new ArticleState($user, $article);
             $this->entityManager->persist($state);

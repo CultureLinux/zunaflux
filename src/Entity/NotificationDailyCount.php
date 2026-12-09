@@ -16,4 +16,10 @@ final class NotificationDailyCount
 
     #[ORM\Column]
     private int $total = 0;
+
+    public function __construct(\DateTimeImmutable $day, int $total = 0)
+    {
+        $this->day = $day;
+        $this->total = $total;
+    }
 }

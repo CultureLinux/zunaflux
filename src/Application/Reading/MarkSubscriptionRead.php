@@ -102,11 +102,17 @@ final readonly class MarkSubscriptionRead
             if ([] === $rows) {
                 break;
             }
-            $connection->transactional(function (Connection $connection) use ($userId, $rows): void {
-                $this->markBatch($connection, $userId, $rows);
+            $articles = array_map(static fn (array $row): array => [
+                'id' => (string) $row['id'],
+                'feed_id' => (string) $row['feed_id'],
+                'identity_hash' => (string) $row['identity_hash'],
+                'category' => (string) $row['category'],
+            ], $rows);
+            $connection->transactional(function (Connection $connection) use ($userId, $articles): void {
+                $this->markBatch($connection, $userId, $articles);
             });
             $total += count($rows);
-            $cursor = $rows[array_key_last($rows)]['id'];
+            $cursor = $articles[array_key_last($articles)]['id'];
         } while (self::BATCH_SIZE === count($rows));
 
         return $total;

@@ -7,6 +7,8 @@ namespace App\Controller;
 use App\Application\Mastodon\MastodonOAuthService;
 use App\Application\Mastodon\MastodonApiException;
 use App\Entity\MastodonAccount;
+use App\Repository\ArticleRepository;
+use App\Repository\MastodonAccountRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -20,8 +22,11 @@ final class MastodonStatusController extends AbstractController
 {
     use ResolvesOwnedEntities;
 
-    public function __construct(private readonly TranslatorInterface $translator)
-    {
+    public function __construct(
+        private readonly TranslatorInterface $translator,
+        private readonly ArticleRepository $articles,
+        private readonly MastodonAccountRepository $mastodonAccounts,
+    ) {
     }
 
     #[Route('/api/articles/{id}/mastodon-status', name: 'app_api_article_mastodon_status', methods: ['POST'])]
@@ -33,7 +38,7 @@ final class MastodonStatusController extends AbstractController
         LoggerInterface $logger,
     ): JsonResponse {
         $user = $this->currentUser();
-        $article = $this->readableArticle($id, $entityManager);
+        $article = $this->readableArticle($id, $this->articles);
         if (!$this->isCsrfTokenValid('mastodon-status-'.$article->getId(), $request->headers->get('X-CSRF-Token'))) {
             throw $this->createAccessDeniedException('Jeton CSRF invalide.');
         }
@@ -45,7 +50,7 @@ final class MastodonStatusController extends AbstractController
         if (!is_array($payload) || !isset($payload['status'], $payload['visibility']) || !is_string($payload['status']) || !is_string($payload['visibility'])) {
             return $this->json(['error' => $this->translator->trans('Publication Mastodon invalide.')], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
-        $account = $entityManager->getRepository(MastodonAccount::class)->findOneBy(['user' => $user]);
+        $account = $this->mastodonAccounts->findOneBy(['user' => $user]);
         if (!$account instanceof MastodonAccount) {
             return $this->json(['error' => $this->translator->trans('Connectez d’abord votre compte Mastodon.')], Response::HTTP_CONFLICT);
         }

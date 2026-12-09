@@ -10,6 +10,7 @@ use App\Application\Notification\NotificationDiagnostics;
 use App\Application\Notification\PushDeviceLabel;
 use App\Entity\PushSubscription;
 use App\Entity\User;
+use App\Repository\PushSubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -19,8 +20,10 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 
 final class PushSubscriptionController extends AbstractController
 {
-    public function __construct(private readonly TranslatorInterface $translator)
-    {
+    public function __construct(
+        private readonly TranslatorInterface $translator,
+        private readonly PushSubscriptionRepository $pushSubscriptions,
+    ) {
     }
 
     #[Route('/api/push-subscription/status', name: 'app_push_subscription_status', methods: ['POST'])]
@@ -39,7 +42,7 @@ final class PushSubscriptionController extends AbstractController
         if (!is_string($endpoint) || !PushEndpoint::isAllowed($endpoint)) {
             return $this->json(['error' => $this->translator->trans('Abonnement invalide.')], 400);
         }
-        $subscription = $em->getRepository(PushSubscription::class)->findOneBy(['endpointHash' => hash('sha256', $endpoint, true)]);
+        $subscription = $this->pushSubscriptions->findOneBy(['endpointHash' => hash('sha256', $endpoint, true)]);
 
         $owned = $subscription instanceof PushSubscription && $subscription->getUser()->getId()->equals($user->getId());
         if ($owned) {
@@ -72,7 +75,7 @@ final class PushSubscriptionController extends AbstractController
         if (!is_string($endpoint) || !PushEndpoint::isAllowed($endpoint)) {
             return $this->json(['error' => $this->translator->trans('Abonnement invalide.')], 400);
         }
-        $subscription = $em->getRepository(PushSubscription::class)->findOneBy(['endpointHash' => hash('sha256', $endpoint, true)]);
+        $subscription = $this->pushSubscriptions->findOneBy(['endpointHash' => hash('sha256', $endpoint, true)]);
         if ($request->isMethod('DELETE')) {
             if ($subscription instanceof PushSubscription && $subscription->getUser()->getId()->equals($user->getId())) {
                 $em->remove($subscription);

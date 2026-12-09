@@ -195,6 +195,8 @@ Le projet utilise Symfony 8.1, PHP 8.5, Doctrine, Twig, Tailwind CSS et MariaDB 
 php85 bin/console lint:container
 php85 bin/console lint:twig templates/
 php85 bin/console doctrine:schema:validate   # base migrée : le mapping et le schéma doivent coïncider
+APP_ENV=test php85 bin/console cache:warm   # conteneur lu par PHPStan
+php85 vendor/bin/phpstan analyse --configuration=phpstan.neon.dist --memory-limit=1G
 php85 vendor/bin/phpunit
 ```
 

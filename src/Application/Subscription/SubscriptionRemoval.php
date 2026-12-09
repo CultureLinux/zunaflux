@@ -7,6 +7,7 @@ namespace App\Application\Subscription;
 use App\Entity\Category;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Repository\SubscriptionRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Doctrine\ORM\EntityManagerInterface;
@@ -14,8 +15,10 @@ use Doctrine\ORM\EntityManagerInterface;
 /** Removes subscriptions together with the reading states the account kept on their articles. */
 final readonly class SubscriptionRemoval
 {
-    public function __construct(private EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private readonly SubscriptionRepository $subscriptions,
+    ) {
     }
 
     private const BATCH_SIZE = 1000;
@@ -33,7 +36,7 @@ final readonly class SubscriptionRemoval
     /** Removes a category and every subscription filed under it. */
     public function removeCategory(User $user, Category $category): void
     {
-        $subscriptions = $this->entityManager->getRepository(Subscription::class)->findBy(['user' => $user, 'category' => $category]);
+        $subscriptions = $this->subscriptions->findBy(['user' => $user, 'category' => $category]);
         foreach ($subscriptions as $subscription) {
             $this->deleteStatesInBatches($subscription);
         }

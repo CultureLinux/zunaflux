@@ -75,7 +75,7 @@ class ArticleRepository extends ServiceEntityRepository
             $query->andWhere('COALESCE(a.publishedAt, a.collectedAt) <= :to')->setParameter('to', $filter->to);
         }
 
-        return $query->getQuery()->getArrayResult();
+        return array_values($query->getQuery()->getArrayResult());
     }
 
     /**

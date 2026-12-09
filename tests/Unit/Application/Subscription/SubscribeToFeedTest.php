@@ -10,7 +10,8 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\EntityRepository;
+use App\Repository\FeedRepository;
+use App\Repository\SubscriptionRepository;
 use PHPUnit\Framework\TestCase;
 
 final class SubscribeToFeedTest extends TestCase
@@ -48,19 +49,18 @@ final class SubscribeToFeedTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchOne')->willReturn(1);
 
-        $feeds = $this->createStub(EntityRepository::class);
+        $feeds = $this->createStub(FeedRepository::class);
         $feeds->method('findOneBy')->willReturn($feedExists ? new Feed('https://example.test/new') : null);
-        $subscriptions = $this->createStub(EntityRepository::class);
+        $subscriptions = $this->createStub(SubscriptionRepository::class);
         $subscriptions->method('findOneBy')->willReturn(null);
         $subscriptions->method('count')->willReturn($subscriptionCount);
 
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $entityManager->method('getConnection')->willReturn($connection);
-        $entityManager->method('getRepository')->willReturnCallback(static fn (string $class): EntityRepository => Feed::class === $class ? $feeds : $subscriptions);
         $entityManager->method('persist')->willReturnCallback(static function (object $entity) use (&$persisted): void {
             $persisted[] = $entity;
         });
 
-        return new SubscribeToFeed($entityManager);
+        return new SubscribeToFeed($entityManager, $subscriptions, $feeds);
     }
 }

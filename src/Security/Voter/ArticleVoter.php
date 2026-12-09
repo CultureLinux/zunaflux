@@ -5,9 +5,8 @@ declare(strict_types=1);
 namespace App\Security\Voter;
 
 use App\Entity\Article;
-use App\Entity\Subscription;
 use App\Entity\User;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Repository\SubscriptionRepository;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Authorization\Voter\Vote;
 use Symfony\Component\Security\Core\Authorization\Voter\Voter;
@@ -21,8 +20,9 @@ final class ArticleVoter extends Voter
 {
     public const READ = 'ARTICLE_READ';
 
-    public function __construct(private readonly EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private readonly SubscriptionRepository $subscriptions,
+    ) {
     }
 
     protected function supports(string $attribute, mixed $subject): bool
@@ -37,7 +37,7 @@ final class ArticleVoter extends Voter
             return false;
         }
 
-        return $this->entityManager->getRepository(Subscription::class)->count([
+        return $this->subscriptions->count([
             'user' => $user,
             'feed' => $subject->getFeed(),
             'enabled' => true,

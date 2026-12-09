@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Application;
 
+use App\Repository\FeedRepository;
+use App\Repository\FeedIncidentRepository;
 use App\Application\Feed\CollectFeed;
 use App\Application\Feed\FeedSyncRunService;
 use App\Application\Notification\IncidentMessage;
@@ -89,6 +91,8 @@ final class CollectFeedIncidentTest extends RollbackKernelTestCase
             new RelayNotificationOutbox($this->db, new MessageBus(), new NullLogger()),
             new NullLogger(),
             new IncidentMessage(),
+            self::getContainer()->get(FeedRepository::class),
+            self::getContainer()->get(FeedIncidentRepository::class),
         );
     }
 

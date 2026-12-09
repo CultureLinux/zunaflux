@@ -18,7 +18,8 @@ use App\Message\CollectFeedMessage;
 use App\MessageHandler\CollectFeedHandler;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
-use Doctrine\ORM\EntityRepository;
+use App\Repository\FeedIncidentRepository;
+use App\Repository\FeedRepository;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Symfony\Component\Messenger\MessageBus;
@@ -107,15 +108,14 @@ final class CollectFeedHandlerTest extends TestCase
         $connection = $this->createStub(Connection::class);
         $connection->method('fetchOne')->willReturn($lockAcquired ? 1 : 0);
 
-        $feeds = $this->createStub(EntityRepository::class);
+        $feeds = $this->createStub(FeedRepository::class);
         $feeds->method('find')->willReturn($feed);
-        $incidents = $this->createStub(EntityRepository::class);
+        $incidents = $this->createStub(FeedIncidentRepository::class);
         $incidents->method('findOneBy')->willReturn(null);
 
         $entityManager = $this->createStub(EntityManagerInterface::class);
         $entityManager->method('getConnection')->willReturn($connection);
         $entityManager->method('isOpen')->willReturn(true);
-        $entityManager->method('getRepository')->willReturnCallback(static fn (string $class): EntityRepository => Feed::class === $class ? $feeds : $incidents);
         $entityManager->method('persist')->willReturnCallback(static function (object $entity) use (&$persisted): void {
             $persisted[] = $entity;
         });
@@ -129,6 +129,8 @@ final class CollectFeedHandlerTest extends TestCase
             new RelayNotificationOutbox($connection, new MessageBus(), new NullLogger()),
             new NullLogger(),
             new IncidentMessage(),
+            $feeds,
+            $incidents,
         );
     }
 }

@@ -6,14 +6,15 @@ namespace App\Twig;
 
 use App\Entity\User;
 use App\Entity\UserPreference;
-use Doctrine\ORM\EntityManagerInterface;
+use App\Repository\UserPreferenceRepository;
 use Twig\Extension\AbstractExtension;
 use Twig\TwigFunction;
 
 final class ThemeExtension extends AbstractExtension
 {
-    public function __construct(private readonly EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private readonly UserPreferenceRepository $preferences,
+    ) {
     }
 
     public function getFunctions(): array
@@ -26,7 +27,7 @@ final class ThemeExtension extends AbstractExtension
         if (!$user instanceof User) {
             return 'cyan';
         }
-        $preference = $this->entityManager->getRepository(UserPreference::class)->findOneBy(['user' => $user]);
+        $preference = $this->preferences->findOneBy(['user' => $user]);
 
         return $preference instanceof UserPreference ? $preference->getAccent() : 'cyan';
     }
@@ -36,7 +37,7 @@ final class ThemeExtension extends AbstractExtension
         if (!$user instanceof User) {
             return 'system';
         }
-        $preference = $this->entityManager->getRepository(UserPreference::class)->findOneBy(['user' => $user]);
+        $preference = $this->preferences->findOneBy(['user' => $user]);
 
         return $preference instanceof UserPreference ? $preference->getTheme() : 'system';
     }

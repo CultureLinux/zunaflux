@@ -11,6 +11,8 @@ use App\Application\Notification\PushMessage;
 use App\Entity\PushExpiredNotice;
 use App\Entity\PushSubscription;
 use App\Entity\User;
+use App\Repository\PushExpiredNoticeRepository;
+use App\Repository\PushSubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -20,6 +22,12 @@ use Symfony\Component\Uid\Uuid;
 
 final class PushDeviceController extends AbstractController
 {
+    public function __construct(
+        private readonly PushSubscriptionRepository $pushSubscriptions,
+        private readonly PushExpiredNoticeRepository $pushNotices,
+    ) {
+    }
+
     #[Route('/preferences/push-device/{id}/{action}', name: 'app_push_device_action', requirements: ['action' => 'test|delete'], methods: ['POST'])]
     public function device(
         string $id,
@@ -38,7 +46,7 @@ final class PushDeviceController extends AbstractController
         if (!Uuid::isValid($id)) {
             throw $this->createNotFoundException();
         }
-        $subscription = $em->getRepository(PushSubscription::class)->findOneBy(['id' => Uuid::fromString($id), 'user' => $user]);
+        $subscription = $this->pushSubscriptions->findOneBy(['id' => Uuid::fromString($id), 'user' => $user]);
         if (!$subscription instanceof PushSubscription) {
             throw $this->createNotFoundException();
         }
@@ -87,7 +95,7 @@ final class PushDeviceController extends AbstractController
         if (!Uuid::isValid($id)) {
             throw $this->createNotFoundException();
         }
-        $notice = $em->getRepository(PushExpiredNotice::class)->findOneBy(['id' => Uuid::fromString($id), 'user' => $user]);
+        $notice = $this->pushNotices->findOneBy(['id' => Uuid::fromString($id), 'user' => $user]);
         if (!$notice instanceof PushExpiredNotice) {
             throw $this->createNotFoundException();
         }

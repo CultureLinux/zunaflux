@@ -10,6 +10,7 @@ use App\Application\Subscription\ImportOpml;
 use App\Application\Feed\FeedSyncRunService;
 use App\Application\Subscription\SubscriptionEditor;
 use App\Application\Subscription\SubscriptionRemoval;
+use App\Repository\CategoryRepository;
 use App\Repository\SubscriptionRepository;
 use App\Entity\Category;
 use App\Entity\Subscription;
@@ -28,8 +29,11 @@ final class SubscriptionController extends AbstractController
 {
     use ResolvesOwnedEntities;
 
-    public function __construct(private readonly IncidentExtension $incidentDescriber)
-    {
+    public function __construct(
+        private readonly IncidentExtension $incidentDescriber,
+        private readonly SubscriptionRepository $subscriptions,
+        private readonly CategoryRepository $categories,
+    ) {
     }
 
     #[Route('/subscriptions', name: 'app_subscriptions', methods: ['GET', 'POST'])]
@@ -40,7 +44,6 @@ final class SubscriptionController extends AbstractController
         ImportOpml $importOpml,
         EntityManagerInterface $entityManager,
         TranslatorInterface $translator,
-        SubscriptionRepository $subscriptions,
     ): Response {
         $user = $this->getUser();
         if (!$user instanceof User) {
@@ -88,7 +91,7 @@ final class SubscriptionController extends AbstractController
                         $category = null;
                         if (!in_array($categoryChoice, ['none', 'new'], true)) {
                             try {
-                                $category = $entityManager->getRepository(Category::class)->find(Uuid::fromString($categoryChoice));
+                                $category = $this->categories->find(Uuid::fromString($categoryChoice));
                             } catch (\InvalidArgumentException) {
                                 $category = null;
                             }
@@ -110,7 +113,7 @@ final class SubscriptionController extends AbstractController
 
             return new RedirectResponse($this->generateUrl('app_subscriptions'), Response::HTTP_SEE_OTHER);
         }
-        $stats = $subscriptions->articleStats($user);
+        $stats = $this->subscriptions->articleStats($user);
         $latestPublications = array_map(static fn (array $row): mixed => $row['latestPublication'], $stats);
         $articleCounts = array_map(static fn (array $row): int => $row['articleCount'], $stats);
 
@@ -119,14 +122,14 @@ final class SubscriptionController extends AbstractController
             [
                 'latestPublications' => $latestPublications,
                 'articleCounts' => $articleCounts,
-                'subscriptions' => $subscriptions->findWithSources($user, createdAt: 'DESC'),
-                'categories' => $entityManager->getRepository(Category::class)->findBy(['user' => $user], ['position' => 'ASC', 'name' => 'ASC']),
+                'subscriptions' => $this->subscriptions->findWithSources($user, createdAt: 'DESC'),
+                'categories' => $this->categories->findBy(['user' => $user], ['position' => 'ASC', 'name' => 'ASC']),
             ],
         );
     }
 
     #[Route('/subscriptions/refresh', name: 'app_subscriptions_refresh_start', methods: ['POST'])]
-    public function refreshAll(Request $request, EntityManagerInterface $entityManager, FeedSyncRunService $syncRuns): Response
+    public function refreshAll(Request $request, FeedSyncRunService $syncRuns): Response
     {
         $user = $this->currentUser();
         $csrfToken = $request->headers->get('X-CSRF-Token') ?? $request->request->getString('_token');
@@ -135,7 +138,7 @@ final class SubscriptionController extends AbstractController
         }
         $feeds = array_map(
             static fn (Subscription $subscription): Uuid => $subscription->getFeed()->getId(),
-            $entityManager->getRepository(Subscription::class)->findBy(['user' => $user]),
+            $this->subscriptions->findBy(['user' => $user]),
         );
 
         return $this->json(['runId' => (string) $syncRuns->start($feeds)], Response::HTTP_ACCEPTED);
@@ -152,7 +155,7 @@ final class SubscriptionController extends AbstractController
     #[Route('/subscriptions/{id}/category', name: 'app_subscription_move', methods: ['POST'])]
     public function moveCategory(string $id, Request $request, EntityManagerInterface $entityManager): RedirectResponse
     {
-        $subscription = $this->ownedSubscription($id, $entityManager);
+        $subscription = $this->ownedSubscription($id, $this->subscriptions);
         if (!$this->isCsrfTokenValid('move-subscription-'.$id, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
@@ -160,7 +163,7 @@ final class SubscriptionController extends AbstractController
         $category = null;
         if ('' !== $categoryId) {
             try {
-                $category = $entityManager->getRepository(Category::class)->find(Uuid::fromString($categoryId));
+                $category = $this->categories->find(Uuid::fromString($categoryId));
             } catch (\InvalidArgumentException) {
                 $category = null;
             }
@@ -176,9 +179,12 @@ final class SubscriptionController extends AbstractController
     }
 
     #[Route('/subscriptions/{id}/refresh', name: 'app_subscription_refresh_start', methods: ['POST'])]
-    public function refresh(string $id, Request $request, EntityManagerInterface $entityManager, FeedSyncRunService $syncRuns): Response
-    {
-        $subscription = $this->ownedSubscription($id, $entityManager);
+    public function refresh(
+        string $id,
+        Request $request,
+        FeedSyncRunService $syncRuns,
+    ): Response {
+        $subscription = $this->ownedSubscription($id, $this->subscriptions);
         $csrfToken = $request->headers->get('X-CSRF-Token') ?? $request->request->getString('_token');
         if (!$this->isCsrfTokenValid('subscription-refresh-'.$id, $csrfToken)) {
             throw $this->createAccessDeniedException();
@@ -188,9 +194,12 @@ final class SubscriptionController extends AbstractController
     }
 
     #[Route('/subscriptions/{id}/refresh/{runId}', name: 'app_subscription_refresh_status', methods: ['GET'])]
-    public function refreshStatus(string $id, string $runId, EntityManagerInterface $entityManager, FeedSyncRunService $syncRuns): Response
-    {
-        $subscription = $this->ownedSubscription($id, $entityManager);
+    public function refreshStatus(
+        string $id,
+        string $runId,
+        FeedSyncRunService $syncRuns,
+    ): Response {
+        $subscription = $this->ownedSubscription($id, $this->subscriptions);
         $rows = $syncRuns->entries($this->runId($runId), feed: $subscription->getFeed()->getId());
         if ([] === $rows) {
             throw $this->createNotFoundException();
@@ -200,33 +209,42 @@ final class SubscriptionController extends AbstractController
     }
 
     #[Route('/categories/{id}/refresh', name: 'app_category_refresh_start', methods: ['POST'])]
-    public function refreshCategory(string $id, Request $request, EntityManagerInterface $entityManager, FeedSyncRunService $syncRuns): Response
-    {
-        $category = $this->ownedCategory($id, $entityManager);
+    public function refreshCategory(
+        string $id,
+        Request $request,
+        FeedSyncRunService $syncRuns,
+    ): Response {
+        $category = $this->ownedCategory($id, $this->categories);
         $csrfToken = $request->headers->get('X-CSRF-Token') ?? $request->request->getString('_token');
         if (!$this->isCsrfTokenValid('category-refresh-'.$id, $csrfToken)) {
             throw $this->createAccessDeniedException();
         }
         $feeds = array_map(
             static fn (Subscription $subscription): Uuid => $subscription->getFeed()->getId(),
-            $entityManager->getRepository(Subscription::class)->findBy(['user' => $this->currentUser(), 'category' => $category]),
+            $this->subscriptions->findBy(['user' => $this->currentUser(), 'category' => $category]),
         );
 
         return $this->json(['runId' => (string) $syncRuns->start($feeds)], Response::HTTP_ACCEPTED);
     }
 
     #[Route('/categories/{id}/refresh/{runId}', name: 'app_category_refresh_status', methods: ['GET'])]
-    public function refreshCategoryStatus(string $id, string $runId, EntityManagerInterface $entityManager, FeedSyncRunService $syncRuns): Response
-    {
-        $category = $this->ownedCategory($id, $entityManager);
+    public function refreshCategoryStatus(
+        string $id,
+        string $runId,
+        FeedSyncRunService $syncRuns,
+    ): Response {
+        $category = $this->ownedCategory($id, $this->categories);
 
         return $this->syncStatus($syncRuns->entries($this->runId($runId), user: $this->currentUser()->getId(), category: $category->getId()));
     }
 
     #[Route('/subscriptions/{id}/update', name: 'app_subscription_update', methods: ['POST'])]
-    public function update(string $id, Request $request, EntityManagerInterface $entityManager, SubscriptionEditor $editor): RedirectResponse
-    {
-        $subscription = $this->ownedSubscription($id, $entityManager);
+    public function update(
+        string $id,
+        Request $request,
+        SubscriptionEditor $editor,
+    ): RedirectResponse {
+        $subscription = $this->ownedSubscription($id, $this->subscriptions);
         if (!$this->isCsrfTokenValid('subscription-'.$id, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Invalid CSRF token.');
         }
@@ -234,7 +252,7 @@ final class SubscriptionController extends AbstractController
         if ('' !== $categoryId && !Uuid::isValid($categoryId)) {
             throw $this->createNotFoundException();
         }
-        $category = '' === $categoryId ? null : $entityManager->getRepository(Category::class)->find(Uuid::fromString($categoryId));
+        $category = '' === $categoryId ? null : $this->categories->find(Uuid::fromString($categoryId));
         if (null !== $category && !$category->getUser()->getId()->equals($subscription->getUser()->getId())) {
             throw $this->createAccessDeniedException();
         }
@@ -243,7 +261,7 @@ final class SubscriptionController extends AbstractController
                 $subscription,
                 $request->request->getString('feed_url', $subscription->getFeed()->getCanonicalUrl()),
                 $category,
-                $request->request->get('custom_title'),
+                $request->request->has('custom_title') ? $request->request->getString('custom_title') : null,
                 '1' === $request->request->getString('enabled'),
             );
         } catch (\InvalidArgumentException $exception) {
@@ -257,9 +275,12 @@ final class SubscriptionController extends AbstractController
     }
 
     #[Route('/subscriptions/{id}/delete', name: 'app_subscription_delete', methods: ['POST'])]
-    public function delete(string $id, Request $request, EntityManagerInterface $entityManager, SubscriptionRemoval $removal): RedirectResponse
-    {
-        $subscription = $this->ownedSubscription($id, $entityManager);
+    public function delete(
+        string $id,
+        Request $request,
+        SubscriptionRemoval $removal,
+    ): RedirectResponse {
+        $subscription = $this->ownedSubscription($id, $this->subscriptions);
         if (!$this->isCsrfTokenValid('delete-subscription-'.$id, $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException('Invalid CSRF token.');
         }
@@ -274,7 +295,7 @@ final class SubscriptionController extends AbstractController
     {
         $user = $this->currentUser();
         try {
-            $category = $entityManager->getRepository(Category::class)->find(Uuid::fromString($id));
+            $category = $this->categories->find(Uuid::fromString($id));
         } catch (\InvalidArgumentException) {
             $category = null;
         }
@@ -286,7 +307,7 @@ final class SubscriptionController extends AbstractController
         }
         try {
             $name = trim($request->request->getString('category_name'));
-            $existing = $entityManager->getRepository(Category::class)->findOneBy(['user' => $user, 'name' => $name]);
+            $existing = $this->categories->findOneBy(['user' => $user, 'name' => $name]);
             if ($existing instanceof Category && !$existing->getId()->equals($category->getId())) {
                 throw new \App\Application\Exception\CategoryAlreadyExists();
             }
@@ -301,13 +322,16 @@ final class SubscriptionController extends AbstractController
     }
 
     #[Route('/categories/{id}/delete', name: 'app_category_delete', methods: ['POST'])]
-    public function deleteCategory(string $id, Request $request, EntityManagerInterface $entityManager, SubscriptionRemoval $removal): RedirectResponse
-    {
+    public function deleteCategory(
+        string $id,
+        Request $request,
+        SubscriptionRemoval $removal,
+    ): RedirectResponse {
         if (!Uuid::isValid($id)) {
             throw $this->createNotFoundException();
         }
         $user = $this->currentUser();
-        $category = $entityManager->getRepository(Category::class)->find(Uuid::fromString($id));
+        $category = $this->categories->find(Uuid::fromString($id));
         if (!$category instanceof Category || !$category->getUser()->getId()->equals($user->getId())) {
             throw $this->createAccessDeniedException();
         }
@@ -325,23 +349,23 @@ final class SubscriptionController extends AbstractController
         return Uuid::isValid($runId) ? Uuid::fromString($runId) : throw $this->createNotFoundException();
     }
 
-    /** @param list<array<string, mixed>> $rows */
+    /** @param list<array{title: ?string, canonical_url: string, status: string, new_articles: int, detail: ?string}> $rows */
     private function syncStatus(array $rows): Response
     {
         return $this->json(['entries' => $this->translateDetails($rows), 'complete' => FeedSyncRunService::isComplete($rows)]);
     }
 
     /**
-     * @param list<array<string, mixed>> $rows
+     * @param list<array{title: ?string, canonical_url: string, status: string, new_articles: int, detail: ?string}> $rows
      *
-     * @return list<array<string, mixed>>
+     * @return list<array{title: ?string, canonical_url: string, status: string, new_articles: int, detail: ?string}>
      */
     private function translateDetails(array $rows): array
     {
         return array_map(
             fn (array $row): array => [
                 ...$row,
-                'detail' => is_string($row['detail'] ?? null) ? $this->incidentDescriber->translate($row['detail']) : $row['detail'] ?? null,
+                'detail' => null === $row['detail'] ? null : $this->incidentDescriber->translate($row['detail']),
             ],
             $rows,
         );

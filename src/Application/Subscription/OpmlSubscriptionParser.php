@@ -19,7 +19,7 @@ final class OpmlSubscriptionParser
             if (!$document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING | LIBXML_COMPACT)
                 || null !== $document->doctype
                 || !$document->documentElement instanceof \DOMElement
-                || 'opml' !== strtolower($document->documentElement->localName)) {
+                || 'opml' !== strtolower($document->documentElement->localName ?? '')) {
                 throw new \App\Application\Exception\InvalidOpmlFile('Le fichier n’est pas un OPML valide.');
             }
 

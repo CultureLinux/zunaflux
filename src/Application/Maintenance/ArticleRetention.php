@@ -62,7 +62,7 @@ final readonly class ArticleRetention
             }
 
             // Protection is re-checked in the DELETE: a favorite added since the SELECT survives.
-            return$connection->executeStatement(
+            return (int) $connection->executeStatement(
                 'DELETE FROM article WHERE id IN (?) AND NOT '.sprintf($protected, 'article'),
                 [$ids],
                 [\Doctrine\DBAL\ArrayParameterType::BINARY],

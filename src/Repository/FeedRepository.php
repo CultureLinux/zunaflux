@@ -33,7 +33,7 @@ class FeedRepository extends ServiceEntityRepository
             ->setParameter('now', $now, 'datetime_immutable')
             ->getQuery();
         foreach ($query->toIterable() as $row) {
-            yield $row['id'] instanceof Uuid ? $row['id'] : Uuid::fromString((string) $row['id']);
+            yield $row['id'];
         }
     }
 

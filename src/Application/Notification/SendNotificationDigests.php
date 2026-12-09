@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace App\Application\Notification;
 
-use App\Entity\PushSubscription;
 use App\Entity\User;
 use App\Entity\UserPreference;
+use App\Repository\PushSubscriptionRepository;
+use App\Repository\UserPreferenceRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Uid\Uuid;
 
-final readonly class SendNotificationDigests
+final readonly class SendNotificationDigests implements DigestSender
 {
     public function __construct(
         private EntityManagerInterface $em,
@@ -21,6 +22,8 @@ final readonly class SendNotificationDigests
         private NotificationCounter $counter,
         private NotificationDiagnostics $diagnostics,
         private LoggerInterface $logger,
+        private readonly UserPreferenceRepository $preferences,
+        private readonly PushSubscriptionRepository $pushSubscriptions,
     ) {
     }
 
@@ -34,7 +37,7 @@ final readonly class SendNotificationDigests
             if (!$user instanceof User || !$user->isActive()) {
                 return 0;
             }
-            $preference = $this->em->getRepository(UserPreference::class)->findOneBy(['user' => $user]);
+            $preference = $this->preferences->findOneBy(['user' => $user]);
             if ($preference instanceof UserPreference) {
                 $this->em->refresh($preference);
             } else {
@@ -44,7 +47,7 @@ final readonly class SendNotificationDigests
                 return 0;
             }
             $sent = 0;
-            foreach ($this->em->getRepository(PushSubscription::class)->findBy(['user' => $user]) as $device) {
+            foreach ($this->pushSubscriptions->findBy(['user' => $user]) as $device) {
                 $this->em->refresh($device);
                 $pending = $this->queue->pending($userId, $device->getDigestCursor());
                 if (0 === $pending['count'] || null === $pending['first']) {

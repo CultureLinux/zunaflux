@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Repository\SubscriptionRepository;
+use App\Repository\PushSubscriptionRepository;
+use App\Repository\FeedRepository;
 use App\Application\Feed\CollectFeed;
 use App\Application\Notification\DigestQueue;
 use App\Application\Notification\NotificationOutbox;
@@ -150,7 +153,7 @@ final class NotificationOutboxTest extends KernelTestCase
 
             // Both accepted copies are handled through the real digest path.
             $queue = new DigestQueue($this->db, $this->clock);
-            $handler = new NotifyFeedHandler($this->em, $queue, new NullLogger(), $this->clock);
+            $handler = new NotifyFeedHandler($queue, new NullLogger(), self::getContainer()->get(FeedRepository::class), self::getContainer()->get(SubscriptionRepository::class), self::getContainer()->get(PushSubscriptionRepository::class), $this->clock);
             foreach ($bus->messages as $message) {
                 $handler($message);
             }
@@ -208,7 +211,7 @@ final class NotificationOutboxTest extends KernelTestCase
         $lock = 'zunaflux-digest-'.$user->getId();
         try {
             self::assertSame(1, (int) $other->fetchOne('SELECT GET_LOCK(?, 0)', [$lock]));
-            $handler = new NotifyFeedHandler($this->em, new DigestQueue($this->db, $this->clock), new NullLogger(), $this->clock);
+            $handler = new NotifyFeedHandler(new DigestQueue($this->db, $this->clock), new NullLogger(), self::getContainer()->get(FeedRepository::class), self::getContainer()->get(SubscriptionRepository::class), self::getContainer()->get(PushSubscriptionRepository::class), $this->clock);
             try {
                 $handler(new NotifyFeedMessage((string) $this->feed->getId(), 'articles', 1));
                 self::fail('A busy account must defer processing.');
@@ -234,7 +237,7 @@ final class NotificationOutboxTest extends KernelTestCase
         try {
             $message = new NotifyFeedMessage((string) $this->feed->getId(), 'articles', 2);
             $queue = new DigestQueue($this->db, $this->clock);
-            (new NotifyFeedHandler($this->em, $queue, new NullLogger(), $this->clock))($message);
+            (new NotifyFeedHandler($queue, new NullLogger(), self::getContainer()->get(FeedRepository::class), self::getContainer()->get(SubscriptionRepository::class), self::getContainer()->get(PushSubscriptionRepository::class), $this->clock))($message);
 
             // Model a failure after partial handling: the persistent failed copy
             // carries the same event identity as the already-counted message.

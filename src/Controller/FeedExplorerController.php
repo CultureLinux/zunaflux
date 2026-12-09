@@ -9,6 +9,7 @@ use App\Application\Subscription\CreateCategory;
 use App\Application\Subscription\SubscribeToFeed;
 use App\Entity\Category;
 use App\Entity\User;
+use App\Repository\CategoryRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -18,6 +19,11 @@ use Symfony\Component\Uid\Uuid;
 
 final class FeedExplorerController extends AbstractController
 {
+    public function __construct(
+        private readonly CategoryRepository $categories,
+    ) {
+    }
+
     #[Route('/explorer', name: 'app_feed_explorer', methods: ['GET', 'POST'])]
     public function index(Request $r, FeedCatalog $catalog, SubscribeToFeed $subscribe, CreateCategory $create, EntityManagerInterface $em): Response
     {
@@ -47,7 +53,7 @@ final class FeedExplorerController extends AbstractController
                 'category_groups' => $categoryGroups,
                 'active_language' => $language,
                 'active_category' => $category,
-                'categories' => $em->getRepository(Category::class)->findBy(['user' => $user], ['name' => 'ASC']),
+                'categories' => $this->categories->findBy(['user' => $user], ['name' => 'ASC']),
             ],
         );
     }
@@ -67,7 +73,7 @@ final class FeedExplorerController extends AbstractController
             $category = $create->create($user, $r->request->getString('new_category'));
         } elseif ('' !== $id) {
             try {
-                $category = $em->getRepository(Category::class)->find(Uuid::fromString($id));
+                $category = $this->categories->find(Uuid::fromString($id));
             } catch (\InvalidArgumentException) {
             }
             if (!$category instanceof Category || !$category->getUser()->getId()->equals($user->getId())) {

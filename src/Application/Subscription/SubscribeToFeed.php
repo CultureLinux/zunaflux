@@ -7,12 +7,17 @@ namespace App\Application\Subscription;
 use App\Entity\Feed;
 use App\Entity\Subscription;
 use App\Entity\User;
+use App\Repository\FeedRepository;
+use App\Repository\SubscriptionRepository;
 use Doctrine\ORM\EntityManagerInterface;
 
 final readonly class SubscribeToFeed
 {
-    public function __construct(private EntityManagerInterface $entityManager)
-    {
+    public function __construct(
+        private EntityManagerInterface $entityManager,
+        private readonly SubscriptionRepository $subscriptions,
+        private readonly FeedRepository $feeds,
+    ) {
     }
 
     public function subscribe(User $user, string $url): Subscription
@@ -20,13 +25,13 @@ final readonly class SubscribeToFeed
         $candidate = new Feed($url);
         $feed = $this->findFeed($candidate);
         $subscription = $feed instanceof Feed
-            ? $this->entityManager->getRepository(Subscription::class)->findOneBy(['user' => $user, 'feed' => $feed])
+            ? $this->subscriptions->findOneBy(['user' => $user, 'feed' => $feed])
             : null;
 
         if (!$subscription instanceof Subscription) {
             // Checked before creating anything: a refused subscription leaves no orphan feed.
             $limit = $user->getSubscriptionLimit();
-            if (null !== $limit && $this->entityManager->getRepository(Subscription::class)->count(['user' => $user]) >= $limit) {
+            if (null !== $limit && $this->subscriptions->count(['user' => $user]) >= $limit) {
                 throw new \App\Application\Exception\SubscriptionLimitReached();
             }
             $feed ??= $this->createFeed($candidate);
@@ -62,7 +67,7 @@ final readonly class SubscribeToFeed
 
     private function findFeed(Feed $candidate): ?Feed
     {
-        $feed = $this->entityManager->getRepository(Feed::class)->findOneBy([
+        $feed = $this->feeds->findOneBy([
             'canonicalUrlHash' => $candidate->getCanonicalUrlHash(),
         ]);
 

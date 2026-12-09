@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controller;
 
 use App\Entity\User;
-use App\Entity\UserPreference;
+use App\Repository\UserPreferenceRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
@@ -14,6 +14,11 @@ use Symfony\Component\Routing\Attribute\Route;
 
 final class PreferenceNotificationScheduleController extends AbstractController
 {
+    public function __construct(
+        private readonly UserPreferenceRepository $preferences,
+    ) {
+    }
+
     #[Route('/preferences/notification-schedule', name: 'app_preferences_notification_schedule', methods: ['POST'])]
     public function __invoke(Request $request, EntityManagerInterface $em): Response
     {
@@ -24,7 +29,7 @@ final class PreferenceNotificationScheduleController extends AbstractController
         if (!$this->isCsrfTokenValid('notification-schedule', $request->request->getString('_token'))) {
             throw $this->createAccessDeniedException();
         }
-        $preference = $em->getRepository(UserPreference::class)->findOneBy(['user' => $user]) ?? new UserPreference($user);
+        $preference = $this->preferences->forUser($user);
         $data = $request->request->all();
         $mode = $data['notification_mode'] ?? '';
         $interval = $data['notification_interval'] ?? '1';
@@ -38,7 +43,7 @@ final class PreferenceNotificationScheduleController extends AbstractController
                     throw new \App\Application\Exception\UserInputError('Choisissez une heure proposée.');
                 }
             }
-            $preference->setNotificationSchedule($mode, (int) $interval, array_map('intval', $times));
+            $preference->setNotificationSchedule($mode, (int) $interval, array_values(array_map('intval', $times)));
         } catch (\InvalidArgumentException $error) {
             return $this->render(
                 'preference/schedule_error.html.twig',

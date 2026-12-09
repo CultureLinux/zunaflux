@@ -9,7 +9,6 @@ use App\Entity\Subscription;
 use App\Entity\User;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
-use Symfony\Component\Uid\Uuid;
 
 /** @extends ServiceEntityRepository<Subscription> */
 class SubscriptionRepository extends ServiceEntityRepository
@@ -42,7 +41,7 @@ class SubscriptionRepository extends ServiceEntityRepository
             $query->orderBy('s.createdAt', 'ASC' === $createdAt ? 'ASC' : 'DESC');
         }
 
-        return array_values($query->getQuery()->getResult());
+        return $query->getQuery()->getResult();
     }
 
     /**
@@ -63,11 +62,7 @@ class SubscriptionRepository extends ServiceEntityRepository
             ->getResult();
         $stats = [];
         foreach ($rows as $row) {
-            $id = $row['subscriptionId'];
-            if (is_string($id) && 16 === strlen($id)) {
-                $id = Uuid::fromBinary($id);
-            }
-            $stats[(string) $id] = ['latestPublication' => $row['latestPublication'], 'articleCount' => (int) $row['articleCount']];
+            $stats[(string) $row['subscriptionId']] = ['latestPublication' => $row['latestPublication'], 'articleCount' => (int) $row['articleCount']];
         }
 
         return $stats;

@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional;
 
+use App\Repository\UserPreferenceRepository;
+use App\Repository\SubscriptionRepository;
+use App\Repository\PushSubscriptionRepository;
+use App\Repository\FeedRepository;
 use App\Application\Notification\DigestQueue;
 use App\Application\Notification\SendNotificationDigests;
 use App\Application\Notification\NotificationCounter;
@@ -50,9 +54,9 @@ final class NotificationTraceTest extends KernelTestCase
         try {
             $clock = new FrozenClock(new \DateTimeImmutable('2026-11-14 20:00:00 UTC'));
             $queue = new DigestQueue($em->getConnection(), $clock);
-            $handler = new NotifyFeedHandler($em, $queue, $logger, $clock);
+            $handler = new NotifyFeedHandler($queue, $logger, self::getContainer()->get(FeedRepository::class), self::getContainer()->get(SubscriptionRepository::class), self::getContainer()->get(PushSubscriptionRepository::class), $clock);
             $handler(new NotifyFeedMessage((string) $feed->getId(), 'articles', 3));
-            $sender = new SendNotificationDigests($em, $queue, new PushDelivery($em, '', ''), new PushMessage($container->get(TranslatorInterface::class)), new NotificationCounter($em->getConnection(), $logger, $clock), new NotificationDiagnostics($logger), $logger);
+            $sender = new SendNotificationDigests($em, $queue, new PushDelivery($em, '', ''), new PushMessage($container->get(TranslatorInterface::class)), new NotificationCounter($em->getConnection(), $logger, $clock), new NotificationDiagnostics($logger), $logger, self::getContainer()->get(UserPreferenceRepository::class), self::getContainer()->get(PushSubscriptionRepository::class));
             $clock->set(new \DateTimeImmutable('2026-11-14 22:00:00 UTC'));
             $sender->send($user->getId(), $clock->now());
             self::assertSame(3, $queue->pending($user->getId(), 0)['count']);
@@ -94,7 +98,7 @@ final class NotificationTraceTest extends KernelTestCase
         };
 
         try {
-            $handler = new NotifyFeedHandler($entityManager, new DigestQueue($entityManager->getConnection()), $logger);
+            $handler = new NotifyFeedHandler(new DigestQueue($entityManager->getConnection()), $logger, self::getContainer()->get(FeedRepository::class), self::getContainer()->get(SubscriptionRepository::class), self::getContainer()->get(PushSubscriptionRepository::class));
             $handler(new NotifyFeedMessage((string) $feed->getId(), 'error'));
 
             $entries = array_filter($logger->entries, static fn (array $entry): bool => ($entry['device_id'] ?? null) === (string) $device->getId());
