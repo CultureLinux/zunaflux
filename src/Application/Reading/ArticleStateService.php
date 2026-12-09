@@ -67,7 +67,7 @@ final readonly class ArticleStateService
      * not handled here (it records first reads: see MarkSubscriptionRead::markArticles()).
      * Articles the account cannot read (unknown, or not in an enabled subscription) are ignored.
      *
-     * @param list<string>                                           $articleIds article UUIDs
+     * @param list<string>                                            $articleIds article UUIDs
      * @param array{isRead?: bool, isFavorite?: bool, isSaved?: bool} $changes
      *
      * @return int number of distinct articles the account can read among the given ones
@@ -136,17 +136,17 @@ final readonly class ArticleStateService
         $inserted = $connection->executeStatement(
             'INSERT IGNORE INTO first_read_event (id, user_id, feed_id, article_identity_hash, first_read_at) VALUES (?, ?, ?, ?, ?)',
             [
-                \Symfony\Component\Uid\Uuid::v7()->toBinary(),
+                Uuid::v7()->toBinary(),
                 $user->getId()->toBinary(),
                 $article->getFeed()->getId()->toBinary(),
                 $article->getIdentityHash(),
                 $now,
             ],
             [
-                \Doctrine\DBAL\ParameterType::BINARY,
-                \Doctrine\DBAL\ParameterType::BINARY,
-                \Doctrine\DBAL\ParameterType::BINARY,
-                \Doctrine\DBAL\ParameterType::BINARY,
+                ParameterType::BINARY,
+                ParameterType::BINARY,
+                ParameterType::BINARY,
+                ParameterType::BINARY,
                 \Doctrine\DBAL\Types\Types::DATETIME_IMMUTABLE,
             ],
         );
@@ -157,12 +157,12 @@ final readonly class ArticleStateService
         $connection->executeStatement(
             'INSERT INTO reading_daily_stat (id, user_id, stat_date, category_snapshot, first_reads) VALUES (?, '
 .'?, ?, ?, 1) ON DUPLICATE KEY UPDATE first_reads = first_reads + 1',
-            [\Symfony\Component\Uid\Uuid::v7()->toBinary(), $user->getId()->toBinary(), $now->format('Y-m-d'), $category],
+            [Uuid::v7()->toBinary(), $user->getId()->toBinary(), $now->format('Y-m-d'), $category],
             [
-                \Doctrine\DBAL\ParameterType::BINARY,
-                \Doctrine\DBAL\ParameterType::BINARY,
-                \Doctrine\DBAL\ParameterType::STRING,
-                \Doctrine\DBAL\ParameterType::STRING,
+                ParameterType::BINARY,
+                ParameterType::BINARY,
+                ParameterType::STRING,
+                ParameterType::STRING,
             ],
         );
     }
