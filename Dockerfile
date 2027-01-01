@@ -1,5 +1,5 @@
 # Base images are pinned by digest (reproducible, scanned builds); the tag stays for Dependabot.
-FROM dunglas/frankenphp:1-php8.5-bookworm@sha256:1c93e185caab12704e65ebd654ac2e35c9469424d9451ab75689a73f9ec935d2 AS php-base
+FROM dunglas/frankenphp:1-php8.5-bookworm@sha256:76608c4ca1a1fb42fcc7bda36e50efbcf65d907222c006967323aebeafc538fb AS php-base
 
 RUN install-php-extensions curl intl mbstring pcntl pdo_mysql xml opcache
 
